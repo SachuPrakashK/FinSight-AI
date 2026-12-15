@@ -8,6 +8,8 @@ datasource db {
 }
 
 model User {
+  tags                     Tag[]
+  requests                 LedgerRequest[]
   id                       String                   @id @default(cuid())
   name                     String
   email                    String                   @unique
@@ -20,10 +22,14 @@ model User {
   twoFactorSecretEncrypted String?
   createdAt                DateTime                 @default(now())
   updatedAt                DateTime                 @updatedAt
+  deactivatedAt            DateTime?
+  pendingSecret            String?
+  pendingSessionId         String?
+  pendingUntil             DateTime?
   deletedAt                DateTime?
   sessions                 Session[]
   oauthAccounts            OAuthAccount[]
-  preference                UserPreference?
+  preference               UserPreference?
   accounts                 Account[]
   categories               Category[]
   transactions             Transaction[]
@@ -44,6 +50,7 @@ model Session {
   lastUsedAt DateTime?
   createdAt  DateTime  @default(now())
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId, expiresAt])
 }
 
@@ -54,6 +61,7 @@ model OAuthAccount {
   providerAccountId String
   createdAt         DateTime @default(now())
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@unique([provider, providerAccountId])
   @@index([userId])
 }
@@ -79,6 +87,10 @@ model Language {
 }
 
 model Account {
+  institution    String?
+  color          String?
+  icon           String?
+  description    String?
   id             String        @id @default(cuid())
   userId         String
   name           String
@@ -90,41 +102,66 @@ model Account {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions   Transaction[]
+  transactions   Transaction[] @relation("source")
+  incoming       Transaction[] @relation("destination")
+
   @@index([userId, isActive])
 }
 
 model Category {
-  id           String        @id @default(cuid())
-  userId       String
-  name         String
-  type         String
-  icon         String?
-  color        String?
-  isDefault    Boolean       @default(false)
-  createdAt    DateTime      @default(now())
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
+  parent         Category?     @relation("children", fields: [parentId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  children       Category[]    @relation("children")
+  parentId       String?
+  isActive       Boolean       @default(true)
+  translationKey String?
+  id             String        @id @default(cuid())
+  userId         String
+  name           String
+  type           String
+  icon           String?
+  color          String?
+  isDefault      Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions   Transaction[]
+
   @@unique([userId, name, type])
   @@index([userId, type])
 }
 
 model Transaction {
-  id              String    @id @default(cuid())
+  destinationId   String?
+  originalId      String?
+  fee             Decimal       @default(0) @db.Decimal(19, 4)
+  merchant        String?
+  payment         String        @default("other")
+  tags            String[]      @default([])
+  splits          Json          @default("[]")
+  deletedAt       DateTime?
+  externalId      String?
+  attachments     Receipt[]
+  id              String        @id @default(cuid())
   userId          String
   accountId       String
   categoryId      String?
   type            String
-  amount          Decimal   @db.Decimal(19, 4)
-  currency        String    @default("INR")
+  amount          Decimal       @db.Decimal(19, 4)
+  currency        String        @default("INR")
   description     String
   transactionDate DateTime
   notes           String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account         Account   @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  category        Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  destination     Account?      @relation("destination", fields: [destinationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  original        Transaction?  @relation("refunds", fields: [originalId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  refunds         Transaction[] @relation("refunds")
+  account         Account       @relation("source", fields: [accountId], references: [id], onDelete: Restrict)
+  category        Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([userId, originalId])
+  @@index([userId, destinationId])
+  @@index([userId, deletedAt, transactionDate])
   @@index([userId, transactionDate])
   @@index([accountId, transactionDate])
   @@index([categoryId])
@@ -139,48 +176,83 @@ model AuditLog {
   metadata   Json     @default("{}")
   createdAt  DateTime @default(now())
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId, createdAt])
 }
 
 model EmailVerificationToken {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
-  tokenHash String   @unique
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId, expiresAt])
 }
 
 model PasswordResetToken {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
-  tokenHash String   @unique
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId, expiresAt])
 }
 
 model TwoFactorRecoveryCode {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
   codeHash  String
   usedAt    DateTime?
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId, usedAt])
 }
 
 model MfaLoginChallenge {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
-  tokenHash String   @unique
+  tokenHash String    @unique
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId, expiresAt])
+}
+
+model Tag {
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id       String  @id @default(cuid())
+  userId   String
+  name     String
+  isActive Boolean @default(true)
+
+  @@unique([userId, name])
+}
+
+model LedgerRequest {
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  userId String
+  key    String
+  digest String
+  result Json
+
+  @@id([userId, key])
+}
+
+model Receipt {
+  id            String      @id @default(cuid())
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  mime          String
+  content       Bytes
+
+  @@index([transactionId])
 }
