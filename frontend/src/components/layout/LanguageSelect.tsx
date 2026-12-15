@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
-
+import { useAuth } from "../../features/auth/AuthProvider";
+import { request } from "../../features/auth/api";
+import { useState } from "react";
 const languages = [
   { code: "en", label: "English" },
   { code: "ml", label: "മലയാളം" },
@@ -9,6 +11,9 @@ const languages = [
 
 export function LanguageSelect() {
   const { i18n, t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const { user, refresh } = useAuth();
   const currentLanguage = i18n.resolvedLanguage?.split("-")[0] ?? "en";
 
   return (
@@ -16,8 +21,24 @@ export function LanguageSelect() {
       <span className="sr-only">{t("common.language")}</span>
       <select
         aria-label={t("common.language")}
+        disabled={busy}
         value={currentLanguage}
-        onChange={(event) => void i18n.changeLanguage(event.target.value)}
+        onChange={async (event) => {
+          const language = event.target.value;
+          setBusy(true);
+          setFailed(false);
+          try {
+            if (user) {
+              await request("/users/preferences", { language }, "PATCH");
+              await refresh();
+            }
+            await i18n.changeLanguage(language);
+          } catch {
+            setFailed(true);
+          } finally {
+            setBusy(false);
+          }
+        }}
       >
         {languages.map((language) => (
           <option key={language.code} value={language.code}>
@@ -25,6 +46,7 @@ export function LanguageSelect() {
           </option>
         ))}
       </select>
+      {failed && <span role="alert">{t("auth.error")}</span>}
     </label>
   );
 }
