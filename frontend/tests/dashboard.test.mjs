@@ -1,0 +1,314 @@
+import assert from "node:assert/strict";
+import argon2 from "argon2";
+import { randomUUID } from "node:crypto";
+import { before, after, test } from "node:test";
+import { createServer } from "vite";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright-core";
+import { buildDemo } from "../../backend/prisma/demo.mjs";
+
+if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
+  test.skip("Chromium dashboard needs CHROME_PATH and TEST_DATABASE_URL", () => {});
+} else {
+  const database = new URL(process.env.TEST_DATABASE_URL);
+  assert.ok(
+    ["localhost", "127.0.0.1"].includes(database.hostname) &&
+      database.pathname === "/finsight_test" &&
+      !database.search,
+  );
+  const password = randomUUID();
+  const id = randomUUID();
+  const errors = [];
+  let server, api, browser, page, base, prisma, token, csrf;
+  const demo = buildDemo(id, "2026-12-15");
+  const path = "**/api/v1/dashboard?*";
+  const filter = (index) => page.locator(".finance-filters select").nth(index);
+  async function change(index, value) {
+    const response = page.waitForResponse((r) => r.url().includes("/dashboard?"));
+    await filter(index).selectOption(value);
+    assert.equal((await response).status(), 200);
+    await page.locator(".metric.balance").waitFor();
+  }
+  async function authorize() {
+    await page.context().addCookies([
+      { name: "finsight_session", value: token, url: base, httpOnly: true },
+      { name: "finsight_csrf", value: csrf, url: base },
+    ]);
+  }
+  before(async () => {
+    server = await createServer({
+      root: fileURLToPath(new URL("../", import.meta.url)),
+      cacheDir: "node_modules/.dashboard-vite",
+      logLevel: "error",
+      server: { host: "127.0.0.1", port: 5278 },
+      plugins: [
+        {
+          name: "dashboard-api",
+          configureServer(vite) {
+            vite.middlewares.use((req, res, next) =>
+              req.url.startsWith("/api/") ? api(req, res) : next(),
+            );
+          },
+        },
+      ],
+    });
+    await server.listen();
+    base = server.resolvedUrls.local[0];
+    Object.assign(process.env, {
+      DATABASE_URL: database.href,
+      FRONTEND_ORIGIN: new URL(base).origin,
+      SESSION_SECRET: randomUUID(),
+      NODE_ENV: "test",
+    });
+    api = (await import("../../backend/dist/app.js")).app;
+    prisma = (await import("../../backend/dist/db.js")).prisma;
+    const { hashToken } = await import("../../backend/dist/security.js");
+    token = randomUUID();
+    csrf = randomUUID();
+    await prisma.user.create({
+      data: {
+        id,
+        email: id + "@example.test",
+        passwordHash: await argon2.hash(password),
+        name: "Ananya",
+        preference: { create: {} },
+        sessions: {
+          create: {
+            tokenHash: hashToken(token),
+            csrfHash: hashToken(csrf),
+            expiresAt: new Date(Date.now() + 3600000),
+          },
+        },
+      },
+    });
+    await prisma.account.createMany({ data: demo.accounts });
+    await prisma.account.create({
+      data: {
+        userId: id,
+        name: "USD wallet",
+        accountType: "cash",
+        currency: "USD",
+        currentBalance: "90",
+      },
+    });
+    await prisma.category.createMany({ data: demo.categories });
+    await prisma.transaction.createMany({ data: demo.transactions });
+    browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+    page = await browser.newPage({ locale: "en-IN", reducedMotion: "reduce" });
+    page.setDefaultTimeout(20000);
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route("https://fonts.googleapis.com/**", (route) => route.abort());
+    await authorize();
+  });
+  after(async () => {
+    await browser?.close();
+    await server?.close();
+    if (prisma) {
+      await prisma.user.deleteMany({ where: { id } });
+      await prisma.$disconnect();
+    }
+  });
+  test("dashboard loading, server failure and retry", async () => {
+    let release;
+    const pending = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      path,
+      async (route) => {
+        await pending;
+        await route.fulfill({ status: 500, json: { error: { code: "INTERNAL_ERROR" } } });
+      },
+      { times: 1 },
+    );
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    await page.locator(".finance-loading").waitFor();
+    release();
+    await page.locator(".finance[role=alert]").waitFor();
+    await page.getByText("Try again").click();
+    await page.locator(".metric.balance").waitFor();
+    assert.match(await page.locator(".finance-head").innerText(), /Ananya/);
+  });
+  test("custom period renders exact income, five Apex plots and signed account distribution", async () => {
+    await filter(0).selectOption("custom");
+    await page.fill("[name=start]", "2026-12-01");
+    await page.fill("[name=end]", "2026-12-15");
+    await page.locator(".finance-head form button").click();
+    await page.waitForFunction(() => document.querySelectorAll(".apexcharts-canvas").length === 5);
+    assert.match(await page.locator(".metric.income strong").innerText(), /88,500/);
+    assert.equal(await page.locator(".axis.debt").count(), 1);
+    assert.match(await page.locator(".transactions").innerText(), /Fibre broadband/);
+    assert.equal(await page.locator(".flow .apexcharts-legend-series").count(), 2);
+    await page.locator(".flow .apexcharts-legend-series").first().click();
+    await page.locator(".flow .apexcharts-legend-series").first().click();
+    await page.locator(".flow summary").click();
+    assert.match(await page.locator(".flow .values").innerText(), /76,500/);
+    await page.locator(".flow summary").click();
+  });
+  for (const lang of ["en", "ml", "hi", "ta"]) {
+    test("responsive charts and preserved financial values in " + lang, async () => {
+      await page.locator(".language-control select").selectOption(lang);
+      await page.waitForSelector("html[lang=" + lang + "]");
+      await page.evaluate(() => window.scrollTo(0, 0));
+      for (const width of [360, 390, 430, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 940 });
+        await page.waitForTimeout(450);
+        await page.waitForFunction(
+          () => document.querySelectorAll(".apexcharts-canvas").length === 5,
+        );
+        const metrics = await page.evaluate(() => ({
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          clipped: [
+            ...document.querySelectorAll(".finance .panel,.metric,.finance-head,.mobile-nav-link"),
+          ]
+            .filter((el) => el.scrollWidth > el.clientWidth + 2)
+            .map((el) => el.className),
+          text: document.querySelector(".metric.income strong").textContent,
+          wrapped: [...document.querySelectorAll(".entry .right strong")].some(
+            (amount) => amount.offsetHeight > parseFloat(getComputedStyle(amount).lineHeight) + 2,
+          ),
+        }));
+        if (process.env.QA_SCREENSHOTS && [360, 1440].includes(width))
+          await page.screenshot({ fullPage: true, path: "m3-" + lang + width + ".png" });
+        assert.ok(metrics.overflow <= 0, JSON.stringify({ width, metrics }));
+        assert.deepEqual(metrics.clipped, [], String(width));
+        assert.match(metrics.text, /88,500/);
+        assert.equal(metrics.wrapped, false, "Unexpected wrapped amount at " + width);
+      }
+    });
+  }
+  test("account and currency scopes change values, empty activity and refresh", async () => {
+    await page.locator(".language-control select").selectOption("en");
+    await page.waitForSelector("html[lang=en]");
+    await change(1, demo.accounts[4].id);
+    assert.equal(await page.locator(".account-row").count(), 1);
+    assert.match(await page.locator(".metric.balance strong").innerText(), /-/);
+    await change(2, "USD");
+    assert.match(await page.locator(".metric.balance strong").innerText(), /90/);
+    await page.locator(".finance>.quiet").waitFor();
+    await change(2, "INR");
+    await change(0, "six");
+    await page.locator(".daily .pager").waitFor();
+    const refreshed = page.waitForResponse((r) => r.url().includes("dashboard?"));
+    await page.locator(".finance-filters button").click();
+    await refreshed;
+    assert.deepEqual(errors, []);
+  });
+  test("logout removes protected content and session access", async () => {
+    await page.setViewportSize({ width: 1440, height: 940 });
+    await page.locator(".finance-filters select").first().selectOption("month");
+    await page.locator(".metric.balance").waitFor();
+    if (await page.locator(".mobile-menu").isVisible()) await page.locator(".mobile-menu").click();
+    await page.locator(".sidebar-footer button").click();
+    await page.waitForURL("**/login");
+    assert.equal(await page.locator(".metric").count(), 0);
+    assert.equal((await page.request.get(base + "api/v1/dashboard")).status(), 401);
+    // Re-enter the same still-fresh query key without reloading the app.
+    await prisma.account.update({
+      where: { id: demo.accounts[0].id },
+      data: { currentBalance: "999999" },
+    });
+    const fresh = page.waitForResponse((r) => r.url().includes("/dashboard?period=month"));
+    await page.fill("[name=email]", id + "@example.test");
+    await page.fill("[name=password]", password);
+    await page.locator(".auth-submit").click();
+    assert.equal((await fresh).status(), 200);
+    await page.locator(".account-row").first().waitFor();
+    assert.match(await page.locator(".accounts").innerText(), /9,99,999/);
+  });
+
+  test("create account and category through authenticated forms", async () => {
+    page.setDefaultTimeout(7000);
+    for (const [section, name] of [
+      ["accounts", "Weekend cash"],
+      ["categories", "Weekend dining"],
+    ]) {
+      await page.goto(base + section);
+      await page.locator(".ledger header .primary").first().click();
+      await page.fill("dialog [name=name]", name);
+      await page.click("dialog .primary");
+      await page.locator("article").getByText(name).waitFor();
+    }
+  });
+  test("transaction form, details, edit, search and pagination", async () => {
+    await page.goto(base + "transactions");
+    await page.locator(".ledger .plain").first().waitFor();
+    await page.locator(".ledger").getByText("Next", { exact: true }).click();
+    await page.waitForURL("**page=2");
+    await page.locator(".ledger header .primary").click();
+    await page.fill("dialog [name=description]", "=Weekend meal");
+    await page.fill("dialog [name=amount]", "125.25");
+    await page.click("dialog .primary");
+    await page.locator("dialog").waitFor({ state: "hidden" });
+    await page.fill(".ledger input[type=search]", "Weekend meal");
+    await page
+      .locator(".plain")
+      .getByText("=Weekend meal")
+      .or(page.getByText("=Weekend meal", { exact: true }))
+      .first()
+      .click();
+    await page.locator("dialog").getByText("Edit", { exact: true }).click();
+    await page.fill("dialog [name=amount]", "130");
+    await page.click("dialog .primary");
+    await page.locator("dialog").waitFor({ state: "hidden" });
+    assert.match(await page.locator(".book").innerText(), /130/);
+  });
+  test("CSV export escapes formulas and preview reports invalid rows", async () => {
+    await page.locator(".ledger header").getByText("Export", { exact: true }).click();
+    const downloaded = page.waitForEvent("download");
+    await page.locator("dialog").getByText("Filtered", { exact: true }).click();
+    const file = await downloaded;
+    const { readFile } = await import("node:fs/promises");
+    assert.match(await readFile(await file.path(), "utf8"), /'=Weekend meal/);
+    await page.locator(".ledger header").getByText("Import", { exact: true }).click();
+    await page.setInputFiles("dialog input[type=file]", {
+      name: "sample.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "date,description,amount,currency,type\n2026-12-01,Sample,abc,INR,expense",
+      ),
+    });
+    await page.click("dialog form button");
+    await page.locator("dialog [role=alert]").waitFor();
+    await page.setInputFiles("dialog input[type=file]", {
+      name: "valid.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "date,description,amount,currency,type\n2026-12-01,Sample,9.4321,INR,expense",
+      ),
+    });
+    await page.selectOption("dialog [name=accountId]", demo.accounts[0].id);
+    await page.click("dialog form button");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.click("dialog .primary");
+    await page.getByText("Rows imported 1").waitFor();
+    await page.keyboard.press("Escape");
+  });
+  test("transfer, split and refund fields and multilingual ledger widths", async () => {
+    await page.goto(base + "transactions");
+    await page.locator(".ledger .plain").first().waitFor();
+    await page.locator(".ledger header .primary").click();
+    for (const [type, field] of [
+      ["transfer", "destinationId"],
+      ["split", "splits.0.amount"],
+      ["refund", "originalId"],
+    ]) {
+      await page.selectOption("dialog [name=type]", type);
+      await page.locator('dialog [name="' + field + '"]').waitFor();
+    }
+    await page.keyboard.press("Escape");
+    for (const lang of ["en", "ml", "ta", "hi"]) {
+      await page.setViewportSize({ width: 1440, height: 940 });
+      await page.locator(".language-control select").selectOption(lang);
+      await page.waitForSelector("html[lang=" + lang + "]");
+      for (const width of [360, 390, 430, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 940 });
+        assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+          lang + width,
+        );
+      }
+    }
+    assert.deepEqual(errors, []);
+  });
+}

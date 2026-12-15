@@ -15,9 +15,6 @@
     "db:seed": "node prisma/seed.mjs",
     "db:studio": "prisma studio"
   },
-  "prisma": {
-    "seed": "node prisma/seed.mjs"
-  },
   "dependencies": {
     "@prisma/client": "^6.19.0",
     "argon2": "^0.44.0",

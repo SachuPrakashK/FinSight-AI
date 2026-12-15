@@ -5,7 +5,14 @@ import hi from "./locales/hi.json";
 import ml from "./locales/ml.json";
 import ta from "./locales/ta.json";
 
-const savedLanguage = window.localStorage.getItem("finsight-language") ?? "en";
+const supportedLanguages = ["en", "ml", "hi", "ta"] as const;
+const browserLanguage = window.navigator.language.split("-")[0];
+const detectedLanguage = supportedLanguages.includes(
+  browserLanguage as (typeof supportedLanguages)[number],
+)
+  ? browserLanguage
+  : "en";
+const savedLanguage = window.localStorage.getItem("finsight-language") ?? detectedLanguage;
 
 void i18n.use(initReactI18next).init({
   resources: {

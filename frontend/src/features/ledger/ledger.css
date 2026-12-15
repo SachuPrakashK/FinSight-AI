@@ -1,0 +1,232 @@
+.ledger {
+  color: #193c32;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-bottom: 6rem;
+  container-type: inline-size;
+}
+.ledger :is(nav, header, footer) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-block: 1rem;
+}
+.ledger header {
+  justify-content: space-between;
+}
+.ledger :is(h1, h2, h3) {
+  font-weight: 650;
+  line-height: 1.4;
+  margin-block: 0.45rem;
+}
+.ledger h1 {
+  font-size: 1.8rem;
+}
+.ledger h2 {
+  font-size: 1.2rem;
+}
+.ledger :is(button, a, input, select, textarea) {
+  font: inherit;
+  font-size: 0.89rem;
+  max-width: 100%;
+  min-width: 0;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 0.6rem 0.8rem;
+  color: #175b44;
+  border: 1px solid #d9e6df;
+  background: white;
+}
+.ledger :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  transition: background 0.16s;
+}
+.ledger button:hover,
+.ledger a:hover,
+.ledger .active {
+  background: #dff5e8;
+}
+.ledger :is(button.primary, button.primary:hover) {
+  background: #116045;
+  color: white;
+}
+.ledger button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ledger svg {
+  width: 1.25rem;
+  flex: none;
+}
+.ledger :is(input, select, textarea) {
+  width: 100%;
+  color: #213e37;
+}
+.ledger footer :is(input, select) {
+  flex: 1 1 115px;
+}
+.ledger input[type="checkbox"] {
+  width: 18px;
+  accent-color: #18664c;
+}
+.ledger .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  gap: 1rem;
+}
+.ledger article,
+.ledger dialog {
+  background: white;
+  border: 1px solid #dae8e1;
+  border-radius: 20px;
+  padding: 1.15rem;
+  box-shadow: 0 5px 20px #124d3810;
+}
+.ledger dialog {
+  margin: auto;
+  width: min(580px, 96vw);
+  max-height: 92dvh;
+  color: inherit;
+  overscroll-behavior: contain;
+}
+.ledger dialog::backdrop {
+  background: #0b33295c;
+}
+.ledger dialog header {
+  margin-top: 0;
+}
+.ledger form {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ledger form > :is(footer, fieldset, p, button) {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.ledger label {
+  display: grid;
+  align-content: end;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.ledger .amount {
+  font-weight: 700;
+  color: #106844;
+  font-size: 1.2rem;
+}
+.ledger .line {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 22px 1fr 1.55fr repeat(3, 1fr) 1.1fr 44px;
+  gap: 0.6rem;
+  border-bottom: 1px solid #e3ece7;
+  font-size: 0.87rem;
+  padding: 0.45rem 0;
+}
+.ledger .line > * {
+  min-width: 0;
+}
+.ledger .line button {
+  padding: 0.25rem;
+  border: none;
+  justify-content: flex-start;
+  text-align: left;
+}
+.ledger .line:last-child {
+  border: none;
+}
+.ledger :is(.income, .refund, .increase) {
+  color: #067347;
+}
+.ledger :is(.expense, .decrease, .split, [role="alert"]) {
+  color: #a23c27;
+}
+.ledger small {
+  color: #567067;
+}
+.ledger dialog p {
+  margin-block: 0.8rem;
+}
+@container (max-width:850px) {
+  .ledger .line {
+    grid-template-columns: 22px 1fr 1fr 38px;
+    gap: 0.25rem;
+  }
+  .ledger .line input {
+    grid-row: 1/4;
+  }
+  .ledger .line button:last-child {
+    grid-area: 1/4/4/5;
+  }
+  .ledger .plain {
+    grid-area: 1/2;
+  }
+  .ledger .line strong {
+    grid-area: 1/3;
+    text-align: right;
+  }
+  .ledger .headings {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .ledger .headings span {
+    display: none;
+  }
+  .ledger article {
+    padding: 0.8rem;
+  }
+}
+@media (max-width: 580px) {
+  .ledger form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ledger dialog {
+    margin: auto 0 0;
+    width: 100vw;
+    max-width: 100vw;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: 2rem;
+  }
+}
+.ledger .saved {
+  position: fixed;
+  inset: auto 1rem 6rem auto;
+  z-index: 50;
+  border-radius: 14px;
+  padding: 0.8rem 1rem;
+  color: white;
+  background: #155b43;
+  pointer-events: none;
+}
+
+/* Explicit mobile row placement prevents implicit grid collisions. */
+.ledger .line > input[type="checkbox"] { min-height: 22px; padding: 0; }
+.ledger .line strong { font-variant-numeric: tabular-nums; }
+.ledger .line button.plain { font-weight: 600; overflow-wrap: anywhere; }
+.ledger dialog { overflow-y: auto; }
+.ledger fieldset { min-width: 0; }
+.ledger nav a { text-decoration: none; }
+.ledger nav a.active { border-color: #287a53; }
+@container (max-width: 850px) {
+  .ledger .line:not(.headings) { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 6px 8px; padding: 12px 0; }
+  .ledger .line:not(.headings) > input { grid-area: 1 / 1 / 4 / 2; }
+  .ledger .line:not(.headings) > :nth-child(2) { grid-area: 2 / 2; }
+  .ledger .line:not(.headings) > :nth-child(3) { grid-area: 1 / 2; }
+  .ledger .line:not(.headings) > :nth-child(4) { grid-area: 3 / 2; }
+  .ledger .line:not(.headings) > :nth-child(5) { grid-area: 2 / 3; text-align: right; }
+  .ledger .line:not(.headings) > :nth-child(6) { grid-area: 3 / 3; text-align: right; }
+  .ledger .line:not(.headings) > :nth-child(7) { grid-area: 1 / 3; }
+  .ledger .line:not(.headings) > :nth-child(8) { grid-area: 1 / 4 / 4 / 5; justify-content: center; }
+}
+@media (max-width: 580px) {
+  .ledger dialog { max-height: 90dvh; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .ledger :is(input, select, textarea) { font-size: 16px; }
+  .ledger .saved { left: 1rem; right: 1rem; bottom: calc(86px + env(safe-area-inset-bottom)); }
+}

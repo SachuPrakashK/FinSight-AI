@@ -1,141 +1,88 @@
-import {
-  ArrowDownLeft,
-  ArrowLeftRight,
-  ArrowUpRight,
-  CircleDollarSign,
-  Sparkles,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Link } from "react-router-dom";
+import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { DashboardFilters } from "@finsight/shared";
+import { useAuth, type AuthUser } from "../auth/AuthProvider";
+import { useDashboard } from "./dashboard.api";
+import { useFinance } from "./format";
+import { DashboardHeader } from "./DashboardHeader";
+import { Summary } from "./Summary";
+import { Accounts, Categories, Insights, Recent } from "./Widgets";
+import "./dashboard.css";
 
+const Charts = lazy(() => import("./Charts"));
 export function DashboardPage() {
+  const { user } = useAuth();
+  return user ? <Overview key={user.id} user={user} /> : null;
+}
+
+function Overview({ user }: { user: AuthUser }) {
   const { t } = useTranslation();
-
-  return (
-    <div className="dashboard-page">
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">{t("dashboard.eyebrow")}</p>
-          <h1>{t("dashboard.title")}</h1>
-          <p className="page-subtitle">{t("dashboard.subtitle")}</p>
-        </div>
-        <div className="period-chip">
-          <span className="status-dot" />
-          {t("dashboard.period")}
-        </div>
+  const [filters, setFilters] = useState<DashboardFilters>({ period: "month" });
+  const query = useDashboard(user.id, filters);
+  const data = query.data;
+  const format = useFinance(data?.currency ?? user.preferredCurrency);
+  const refresh = () => void query.refetch();
+  if (query.isError)
+    return (
+      <div className="finance panel" role="alert">
+        <p>{t("finance.error")}</p>
+        <button onClick={refresh}>{t("finance.retry")}</button>
+        <button onClick={() => setFilters({ period: "month" })}>{t("finance.reset")}</button>
       </div>
-
-      <section className="summary-grid" aria-label={t("dashboard.summary")}>
-        <SummaryCard
-          icon={CircleDollarSign}
-          label={t("dashboard.totalBalance")}
-          helper={t("dashboard.availableAcrossAccounts")}
-          tone="green"
-        />
-        <SummaryCard
-          icon={ArrowDownLeft}
-          label={t("dashboard.income")}
-          helper={t("dashboard.selectedPeriod")}
-          tone="blue"
-        />
-        <SummaryCard
-          icon={ArrowUpRight}
-          label={t("dashboard.spending")}
-          helper={t("dashboard.selectedPeriod")}
-          tone="orange"
-        />
-        <SummaryCard
-          icon={Sparkles}
-          label={t("dashboard.savingsRate")}
-          helper={t("dashboard.netOfIncomeAndSpending")}
-          tone="purple"
-        />
-      </section>
-
-      <section className="welcome-panel">
-        <div className="welcome-icon">
-          <Sparkles size={21} />
+    );
+  if (!data) return <Skeleton />;
+  const props = { data, format };
+  return (
+    <div className="finance">
+      <DashboardHeader
+        {...props}
+        name={user.name}
+        filters={filters}
+        onChange={(next) => {
+          window.scrollTo(0, 0);
+          setFilters(next);
+        }}
+        busy={query.isFetching}
+        updated={query.dataUpdatedAt}
+        refresh={refresh}
+      />
+      <Summary {...props} />
+      <p className="ledger-scope">
+        {t("ledger.scope")} <Link to="/transactions">{t("nav.transactions")}</Link> ·{" "}
+        <Link to="/accounts">{t("nav.accounts")}</Link>
+      </p>
+      {!data.recent.length && (
+        <div className="panel quiet" role="status">
+          {format.label("empty")}
         </div>
-        <div>
-          <h2>{t("dashboard.foundationTitle")}</h2>
-          <p>{t("dashboard.foundationBody")}</p>
-        </div>
-      </section>
-
-      <section className="dashboard-grid">
-        <div className="surface-card chart-card">
-          <div className="card-heading">
-            <div>
-              <h2>{t("dashboard.cashFlow")}</h2>
-              <p>{t("dashboard.cashFlowDescription")}</p>
-            </div>
-            <div className="legend">
-              <span>
-                <i className="legend-income" />
-                {t("dashboard.income")}
-              </span>
-              <span>
-                <i className="legend-spending" />
-                {t("dashboard.spending")}
-              </span>
-            </div>
-          </div>
-          <div className="empty-chart">
-            <div className="chart-lines">
-              <i />
-              <i />
-              <i />
-              <i />
-            </div>
-            <div className="empty-chart-message">
-              <span className="empty-chart-icon">
-                <CircleDollarSign size={20} />
-              </span>
-              <strong>{t("dashboard.noFinancialData")}</strong>
-              <span>{t("dashboard.dataWillAppear")}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="surface-card activity-card">
-          <div className="card-heading">
-            <div>
-              <h2>{t("dashboard.recentActivity")}</h2>
-              <p>{t("dashboard.latestTransactions")}</p>
-            </div>
-          </div>
-          <div className="empty-activity">
-            <div className="activity-illustration">
-              <ArrowLeftRight size={21} />
-            </div>
-            <strong>{t("dashboard.noActivity")}</strong>
-            <span>{t("dashboard.activityWillAppear")}</span>
-          </div>
-        </div>
-      </section>
+      )}
+      <div className="finance-grid">
+        <Suspense fallback={<Skeleton />}>
+          <Charts {...props} />
+        </Suspense>
+        <Recent {...props} />
+        <Accounts {...props} />
+        <Categories {...props} />
+        <Insights {...props} />
+      </div>
     </div>
   );
 }
-
-function SummaryCard({
-  icon: Icon,
-  label,
-  helper,
-  tone,
-}: {
-  icon: LucideIcon;
-  label: string;
-  helper: string;
-  tone: "green" | "blue" | "orange" | "purple";
-}) {
+function Skeleton() {
+  const { t } = useTranslation();
   return (
-    <article className="surface-card summary-card">
-      <div className={`summary-icon tone-${tone}`}>
-        <Icon size={19} strokeWidth={1.9} />
+    <div role="status" className="finance-loading">
+      {t("finance.loading")}
+      <div aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+        <i />
       </div>
-      <span className="summary-label">{label}</span>
-      <strong className="summary-value">—</strong>
-      <span className="summary-helper">{helper}</span>
-    </article>
+      <section />
+      <section />
+    </div>
   );
 }

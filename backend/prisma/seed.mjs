@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { buildDemo } from "./demo.mjs";
 import "dotenv/config";
 import { createRequire } from "node:module";
 import argon2 from "argon2";
@@ -8,57 +10,148 @@ const prisma = new PrismaClient();
 
 const email = (process.env.DEMO_EMAIL || "demo@example.test").toLowerCase();
 const password = process.env.SEED_DEMO_PASSWORD;
-if (process.env.NODE_ENV === "production") throw new Error("The demo seed is disabled in production.");
-if (!password || password.length < 12) throw new Error("Set SEED_DEMO_PASSWORD to a unique password of at least 12 characters before seeding.");
+if (process.env.NODE_ENV === "production")
+  throw new Error("The demo seed is disabled in production.");
+if (!password || password.length < 12 || password.length > 128)
+  throw new Error(
+    "Set SEED_DEMO_PASSWORD to a unique password of at least 12 characters before seeding.",
+  );
 
+const id = "demo-" + createHash("sha256").update(email).digest("hex").slice(0, 24);
 try {
-  const now = new Date();
-  const languages = [
-    ["en", "English", "English", true],
-    ["ml", "Malayalam", "മലയാളം", false],
-    ["hi", "Hindi", "हिन्दी", false],
-    ["ta", "Tamil", "தமிழ்", false],
-  ];
-  for (const [code, name, nativeName, isDefault] of languages) {
-    await prisma.language.upsert({ where: { code }, create: { code, name, nativeName, isDefault }, update: { name, nativeName, isDefault, isEnabled: true } });
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing && existing.id !== id)
+    throw new Error("Email already belongs to a different user. Choose an unused DEMO_EMAIL.");
+  if (existing) {
+    console.info("Demo already initialized. Existing data preserved.");
+  } else {
+    const today =
+      process.env.DEMO_DATE ||
+      new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
+    const demo = buildDemo(id, today);
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    const languages = [
+      ["en", "English", "English", true],
+      ["ml", "Malayalam", "മലയാളം", false],
+      ["hi", "Hindi", "हिन्दी", false],
+      ["ta", "Tamil", "தமிழ்", false],
+    ];
+
+    await prisma.$transaction(async (tx) => {
+      for (const [code, name, nativeName, isDefault] of languages) {
+        await tx.language.upsert({
+          where: { code },
+          create: { code, name, nativeName, isDefault },
+          update: {},
+        });
+      }
+      await tx.user.create({
+        data: {
+          id,
+          email,
+          name: "FinSight Demo",
+          passwordHash,
+          emailVerifiedAt: new Date(),
+          preference: { create: {} },
+        },
+      });
+      await tx.account.createMany({ data: demo.accounts });
+      await tx.category.createMany({ data: demo.categories });
+      await tx.transaction.createMany({ data: demo.transactions });
+    });
+    console.info("Demo initialized through", today);
   }
-  const user = await prisma.user.upsert({
-    where: { email },
-    create: { name: "FinSight Demo", email, passwordHash: await argon2.hash(password, { type: argon2.argon2id }), emailVerifiedAt: now, preference: { create: { language: "en", currency: "INR", timezone: "Asia/Kolkata" } } },
-    update: { name: "FinSight Demo", passwordHash: await argon2.hash(password, { type: argon2.argon2id }), emailVerifiedAt: now },
+  await prisma.$transaction(async (tx) => {
+    if (await tx.transaction.findUnique({ where: { id: id + "-extra0" } })) return;
+    const originals = await tx.transaction.findMany({
+      where: {
+        userId: id,
+        type: "expense",
+        deletedAt: null,
+        accountId: id + "-a0",
+        amount: { gte: 100 },
+        currency: "INR",
+        originalId: null,
+        refunds: { none: {} },
+      },
+      orderBy: { transactionDate: "asc" },
+      take: 5,
+    });
+    if (originals.length < 5) throw new Error("Demo expenses have been modified");
+    const names = [
+      "Travel",
+      "Work",
+      "Home",
+      "Family",
+      "Monthly",
+      "Health",
+      "Personal",
+      "Food",
+      "Online",
+      "Local",
+    ];
+    const tags = names.map((name, index) => ({ id: id + "-tag" + index, userId: id, name }));
+    await tx.tag.createMany({ data: tags });
+    await tx.account.create({
+      data: { userId: id, name: "Old wallet", accountType: "cash", isActive: false },
+    });
+    await tx.category.create({
+      data: { userId: id, name: "Former rent", type: "expense", isActive: false },
+    });
+    const categories = await tx.category.findMany({ where: { userId: id, isDefault: true } });
+    for (const c of categories)
+      await tx.category.update({
+        where: { id: c.id },
+        data: { translationKey: c.translationKey ?? c.name },
+      });
+    // Equal transfers in opposite directions and matched refunds and splits leave each opening ledger intact.
+    const rows = [];
+    function append(index, fields) {
+      rows.push({
+        id: id + "-extra" + index,
+        userId: id,
+        accountId: id + "-a0",
+        amount: "100",
+        transactionDate: originals[index % 5].transactionDate,
+        tags: [tags[index % 10].id],
+        payment: index % 2 ? "upi" : "bank",
+        ...fields,
+      });
+    }
+    for (let i = 0; i < 8; i++)
+      append(i, {
+        type: "transfer",
+        description: "Savings transfer",
+        accountId: id + "-a" + (i % 2),
+        destinationId: id + "-a" + (1 - (i % 2)),
+      });
+    originals.forEach((row, i) => {
+      append(i + 8, {
+        type: "refund",
+        originalId: row.id,
+        categoryId: row.categoryId,
+        description: "Partial reimbursement",
+      });
+      append(i + 13, {
+        type: "split",
+        description: "Market basket",
+        splits: [
+          { categoryId: id + "-c5", amount: "60" },
+          { categoryId: id + "-c6", amount: "40" },
+        ],
+      });
+    });
+    if ((await tx.transaction.count({ where: { userId: id } })) < 182) {
+      for (let i = 18; i < 20; i++)
+        append(i, {
+          type: "transfer",
+          description: "Wallet top-up",
+          accountId: id + "-a" + (i % 2),
+          destinationId: id + "-a" + (1 - (i % 2)),
+        });
+    }
+    await tx.transaction.createMany({ data: rows });
   });
-  await prisma.userPreference.upsert({ where: { userId: user.id }, create: { userId: user.id }, update: {} });
-  const accounts = [
-    { name: "Everyday Savings", accountType: "bank", openingBalance: "85000.00", currentBalance: "92350.00" },
-    { name: "Cash Wallet", accountType: "cash", openingBalance: "5000.00", currentBalance: "3470.00" },
-  ];
-  const accountRows = [];
-  for (const account of accounts) {
-    const row = await prisma.account.findFirst({ where: { userId: user.id, name: account.name } });
-    accountRows.push(row ?? await prisma.account.create({ data: { ...account, userId: user.id, currency: "INR" } }));
-  }
-  const categorySpecs = [
-    ["Groceries", "expense", "shopping-cart", "#62a87c"], ["Transport", "expense", "car", "#7094c4"],
-    ["Dining", "expense", "utensils", "#d99369"], ["Utilities", "expense", "lightbulb", "#9682c4"],
-    ["Salary", "income", "briefcase", "#62a87c"], ["Freelance", "income", "laptop", "#7094c4"],
-  ];
-  const categoryRows = new Map();
-  for (const [name, type, icon, color] of categorySpecs) {
-    const row = await prisma.category.upsert({ where: { userId_name_type: { userId: user.id, name, type } }, create: { userId: user.id, name, type, icon, color, isDefault: true }, update: { icon, color, isDefault: true } });
-    categoryRows.set(name, row);
-  }
-  const txs = [
-    ["Monthly salary", "income", "52000.00", "Salary", 3, 0], ["Weekly groceries", "expense", "2840.50", "Groceries", 2, 0],
-    ["Metro and bus pass", "expense", "1250.00", "Transport", 1, 0], ["Weekend dinner", "expense", "1840.00", "Dining", 2, 1],
-    ["Electricity bill", "expense", "2180.00", "Utilities", 6, 0], ["Design project", "income", "12500.00", "Freelance", 9, 0],
-  ];
-  for (const [description, type, amount, categoryName, daysAgo, accountIndex] of txs) {
-    const transactionDate = new Date(now); transactionDate.setDate(now.getDate() - daysAgo);
-    const category = categoryRows.get(categoryName);
-    const exists = await prisma.transaction.findFirst({ where: { userId: user.id, description, transactionDate } });
-    if (!exists && category) await prisma.transaction.create({ data: { userId: user.id, accountId: accountRows[accountIndex].id, categoryId: category.id, type, amount, currency: "INR", description, transactionDate } });
-  }
-  console.info(`Demo data seeded for ${email}. A password was read from SEED_DEMO_PASSWORD and is not written to source.`);
 } finally {
   await prisma.$disconnect();
 }
