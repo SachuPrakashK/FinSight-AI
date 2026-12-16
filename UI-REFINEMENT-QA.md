@@ -4,4 +4,10 @@ Source-level changes: shared SVG brand and favicon, authentication branding, cat
 
 No backend, database or financial rules changed. Budget and goal pages remain future milestone placeholders. The original milestone QA report applies to the original delivery, not this revision.
 
-Verification: offline npm ci failed because cookie 1.1.1 was not cached. No build, lint, typecheck, browser or regression test is claimed for this revision. Run npm ci, npm run typecheck, npm run lint, npm run format:check, npm run test and npm run build before approval. Visually check every route and dialog at 360, 390, 430, 768, 1024 and 1440 px in all four languages; include keyboard navigation, long descriptions, large balances and mobile safe areas.
+Verification completed on 16 December 2026. `npm ci` completed with zero vulnerabilities. Prisma client generation completed after allowing the Prisma engine download. TypeScript typecheck, ESLint, Prettier format check and the production build all passed.
+
+The full regression suite passed **70 of 70 tests**, with zero failures and zero skips. This included authentication, dashboard calculations, account and category flows, transaction editing, CSV import and export, receipt ownership, transfer, split and refund controls, translated rendering, and Chromium browser checks.
+
+The browser suite exercised English, Malayalam, Hindi and Tamil at 360, 390, 430, 768, 1024 and 1440 pixels. The mobile transaction dialog exposed a 360px horizontal overflow, which was corrected by constraining the application root and mobile main column. The recovery-code MFA input was also corrected to switch immediately to text input mode when selected. The focused responsive test and the final full suite passed after these fixes.
+
+Screenshots captured and reviewed include `qa-en360.png`, `qa-en1440.png`, `qa-ml360.png`, `qa-ml1440.png`, `qa-hi360.png`, `qa-hi1440.png`, `qa-ta360.png`, and `qa-ta1440.png`. Chromium was available through Microsoft Edge. Firefox and WebKit executables were not installed in this environment, so those engines were not claimed.

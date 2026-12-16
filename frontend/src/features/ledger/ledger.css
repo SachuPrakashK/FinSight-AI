@@ -189,8 +189,8 @@
   }
   .ledger dialog {
     margin: auto 0 0;
-    width: 100vw;
-    max-width: 100vw;
+    width: min(100%, 100vw);
+    max-width: 100%;
     border-radius: 20px 20px 0 0;
     padding-bottom: 2rem;
   }
@@ -207,26 +207,76 @@
 }
 
 /* Explicit mobile row placement prevents implicit grid collisions. */
-.ledger .line > input[type="checkbox"] { min-height: 22px; padding: 0; }
-.ledger .line strong { font-variant-numeric: tabular-nums; }
-.ledger .line button.plain { font-weight: 600; overflow-wrap: anywhere; }
-.ledger dialog { overflow-y: auto; }
-.ledger fieldset { min-width: 0; }
-.ledger nav a { text-decoration: none; }
-.ledger nav a.active { border-color: #287a53; }
+.ledger .line > input[type="checkbox"] {
+  min-height: 22px;
+  padding: 0;
+}
+.ledger .line strong {
+  font-variant-numeric: tabular-nums;
+}
+.ledger .line button.plain {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ledger dialog {
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+.ledger fieldset {
+  min-width: 0;
+}
+.ledger nav a {
+  text-decoration: none;
+}
+.ledger nav a.active {
+  border-color: #287a53;
+}
 @container (max-width: 850px) {
-  .ledger .line:not(.headings) { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 6px 8px; padding: 12px 0; }
-  .ledger .line:not(.headings) > input { grid-area: 1 / 1 / 4 / 2; }
-  .ledger .line:not(.headings) > :nth-child(2) { grid-area: 2 / 2; }
-  .ledger .line:not(.headings) > :nth-child(3) { grid-area: 1 / 2; }
-  .ledger .line:not(.headings) > :nth-child(4) { grid-area: 3 / 2; }
-  .ledger .line:not(.headings) > :nth-child(5) { grid-area: 2 / 3; text-align: right; }
-  .ledger .line:not(.headings) > :nth-child(6) { grid-area: 3 / 3; text-align: right; }
-  .ledger .line:not(.headings) > :nth-child(7) { grid-area: 1 / 3; }
-  .ledger .line:not(.headings) > :nth-child(8) { grid-area: 1 / 4 / 4 / 5; justify-content: center; }
+  .ledger .line:not(.headings) {
+    grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr) 44px;
+    gap: 6px 8px;
+    padding: 12px 0;
+  }
+  .ledger .line:not(.headings) > input {
+    grid-area: 1 / 1 / 4 / 2;
+  }
+  .ledger .line:not(.headings) > :nth-child(2) {
+    grid-area: 2 / 2;
+  }
+  .ledger .line:not(.headings) > :nth-child(3) {
+    grid-area: 1 / 2;
+  }
+  .ledger .line:not(.headings) > :nth-child(4) {
+    grid-area: 3 / 2;
+  }
+  .ledger .line:not(.headings) > :nth-child(5) {
+    grid-area: 2 / 3;
+    text-align: right;
+  }
+  .ledger .line:not(.headings) > :nth-child(6) {
+    grid-area: 3 / 3;
+    text-align: right;
+  }
+  .ledger .line:not(.headings) > :nth-child(7) {
+    grid-area: 1 / 3;
+  }
+  .ledger .line:not(.headings) > :nth-child(8) {
+    grid-area: 1 / 4 / 4 / 5;
+    justify-content: center;
+  }
 }
 @media (max-width: 580px) {
-  .ledger dialog { max-height: 90dvh; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
-  .ledger :is(input, select, textarea) { font-size: 16px; }
-  .ledger .saved { left: 1rem; right: 1rem; bottom: calc(86px + env(safe-area-inset-bottom)); }
+  .ledger dialog {
+    max-height: 90dvh;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .ledger :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .ledger .saved {
+    left: 1rem;
+    right: 1rem;
+    bottom: calc(86px + env(safe-area-inset-bottom));
+  }
 }
