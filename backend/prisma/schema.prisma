@@ -8,8 +8,10 @@ datasource db {
 }
 
 model User {
-  notifications Notification[]
-  profileImage ProfileImage?
+  budgets                  Budget[]
+  goals                    SavingsGoal[]
+  notifications            Notification[]
+  profileImage             ProfileImage?
   tags                     Tag[]
   requests                 LedgerRequest[]
   id                       String                   @id @default(cuid())
@@ -43,35 +45,35 @@ model User {
 }
 
 model ProfileImage {
-  userId String @id
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId  String @id
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   content Bytes
   version String
 }
 
 enum NotificationPriority {
- LOW
- NORMAL
- HIGH
- URGENT
+  LOW
+  NORMAL
+  HIGH
+  URGENT
 }
 
 model Notification {
- priority NotificationPriority @default(NORMAL)
- metadata Json @default("{}")
- action String?
-  id String @id @default(cuid())
-  userId String
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  event String
-  category String
-  eventKey String
-  createdAt DateTime @default(now())
-  readAt DateTime?
+  priority   NotificationPriority @default(NORMAL)
+  metadata   Json                 @default("{}")
+  action     String?
+  id         String               @id @default(cuid())
+  userId     String
+  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event      String
+  category   String
+  eventKey   String
+  createdAt  DateTime             @default(now())
+  readAt     DateTime?
   archivedAt DateTime?
 
   @@unique([userId, eventKey])
- @@index([userId, archivedAt, priority, createdAt])
+  @@index([userId, archivedAt, priority, createdAt])
   @@index([userId, archivedAt, createdAt])
   @@index([userId, archivedAt, readAt])
 }
@@ -123,6 +125,8 @@ model Language {
 }
 
 model Account {
+  budgets        Budget[]
+  goals          SavingsGoal[]
   institution    String?
   color          String?
   icon           String?
@@ -145,6 +149,7 @@ model Account {
 }
 
 model Category {
+  budgets        Budget[]
   parent         Category?     @relation("children", fields: [parentId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   children       Category[]    @relation("children")
   parentId       String?
@@ -291,4 +296,83 @@ model Receipt {
   content       Bytes
 
   @@index([transactionId])
+}
+
+model Budget {
+  id         String           @id @default(cuid())
+  userId     String
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  currency   String
+  accountId  String?
+  account    Account?         @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  categoryId String?
+  category   Category?        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  start      String
+  end        String?
+  notes      String?
+  color      String
+  notify     Boolean          @default(true)
+  archivedAt DateTime?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  revisions  BudgetRevision[]
+
+  @@index([userId, currency, archivedAt])
+}
+
+model BudgetRevision {
+  budgetId  String
+  budget    Budget  @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  effective String
+  amount    Decimal @db.Decimal(19, 4)
+  threshold Int
+  rollover  Boolean
+  reset     Boolean @default(false)
+
+  @@id([budgetId, effective])
+}
+
+model SavingsGoal {
+  id         String      @id @default(cuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  category   String
+  currency   String
+  accountId  String?
+  account    Account?    @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  target     Decimal     @db.Decimal(19, 4)
+  planned    Decimal     @db.Decimal(19, 4)
+  deadline   String?
+  priority   String
+  color      String
+  notes      String?
+  notify     Boolean     @default(true)
+  paused     Boolean     @default(false)
+  achievedAt DateTime?
+  archivedAt DateTime?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  entries    GoalEntry[]
+
+  @@unique([id, userId])
+  @@index([userId, currency, archivedAt])
+}
+
+model GoalEntry {
+  id          String      @id @default(cuid())
+  goalId      String
+  userId      String
+  goal        SavingsGoal @relation(fields: [goalId, userId], references: [id, userId], onDelete: Cascade)
+  amount      Decimal     @db.Decimal(19, 4)
+  withdrawal  Boolean
+  day         String
+  notes       String?
+  reference   String?
+  correctedAt DateTime?
+  replaces    String?     @unique
+  createdAt   DateTime    @default(now())
+
+  @@index([userId, goalId, day])
 }

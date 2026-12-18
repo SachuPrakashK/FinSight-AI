@@ -21,7 +21,7 @@ export function Transactions({ catalog }: { catalog: Catalog }) {
     params.has("adjust") ? { mode: "adjust", account: params.get("accountId") ?? "" } : undefined,
   );
   const [sheet, setSheet] = useState("");
-  const [detail, setDetail] = useState("");
+  const [detail, setDetail] = useState(params.get("id") ?? "");
   const [ids, select] = useState<string[]>([]);
   const [search, setSearch] = useState(params.get("q") ?? "");
   const { t, label, name, money, locale } = useLabels();

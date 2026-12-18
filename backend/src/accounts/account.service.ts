@@ -36,7 +36,13 @@ export async function editAccount(userId: string, id: string, input: unknown) {
       const history = await transaction.transaction.count({
         where: { OR: [{ accountId: id }, { destinationId: id }] },
       });
-      if (history || !account.openingBalance.isZero() || !account.currentBalance.isZero()) {
+      if (
+        history ||
+        (await transaction.budget.count({ where: { accountId: id } })) ||
+        (await transaction.savingsGoal.count({ where: { accountId: id } })) ||
+        !account.openingBalance.isZero() ||
+        !account.currentBalance.isZero()
+      ) {
         throw new AuthError("ACCOUNT_CURRENCY_LOCKED", 409);
       }
     }

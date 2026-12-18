@@ -1,3 +1,4 @@
+import { Overview as PlanOverview } from "../planning/Overview";
 import { Link } from "react-router-dom";
 import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -48,6 +49,7 @@ function Overview({ user }: { user: AuthUser }) {
         refresh={refresh}
       />
       <Summary {...props} />
+      <PlanOverview currency={data.currency} account={filters.account} />
       <p className="ledger-scope">
         {t("ledger.scope")} <Link to="/transactions">{t("nav.transactions")}</Link> ·{" "}
         <Link to="/accounts">{t("nav.accounts")}</Link>

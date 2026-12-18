@@ -5,7 +5,7 @@ import { AuthError } from "../auth/http.js";
 import { activity, balances, type LedgerRow } from "./calculations.js";
 import { periods, localToday, shift } from "./periods.js";
 
-function validZone(candidate: string) {
+export function validZone(candidate: string) {
   try {
     if (!/^[A-Za-z]/.test(candidate)) return "Asia/Kolkata";
     new Intl.DateTimeFormat("en", { timeZone: candidate });
@@ -15,7 +15,7 @@ function validZone(candidate: string) {
   }
 }
 // Prisma stores UTC timestamps without a zone. Convert each local midnight independently for DST.
-function boundary(day: string, zone: string) {
+export function boundary(day: string, zone: string) {
   return Prisma.sql`((${day}::date::timestamp AT TIME ZONE ${zone}) AT TIME ZONE 'UTC')`;
 }
 type RecentRow = Omit<RecentTransaction, "category" | "amount"> & {

@@ -60,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await queryClient.cancelQueries({ queryKey: ["auth", "me"] });
         queryClient.removeQueries({ queryKey: ["dashboard"] });
         queryClient.removeQueries({ queryKey: ["ledger"] });
+        queryClient.removeQueries({ queryKey: ["planning"] });
         queryClient.removeQueries({ queryKey: ["notifications"] });
         queryClient.setQueryData(["auth", "me"], null);
       },

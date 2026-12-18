@@ -254,7 +254,21 @@ if (!process.env.TEST_DATABASE_URL) {
         include: { _count: { select: { accounts: true, transactions: true, categories: true } } },
       });
       assert.equal(repeated.passwordHash, user.passwordHash);
-      assert.equal(await prisma.notification.count({ where: { userId: user.id } }), 28);
+      assert.equal(
+        await prisma.notification.count({
+          where: { userId: user.id, eventKey: { startsWith: "demo:" } },
+        }),
+        32,
+      );
+      assert.equal(await prisma.budget.count({ where: { userId: user.id } }), 12);
+      assert.equal(await prisma.savingsGoal.count({ where: { userId: user.id } }), 7);
+      assert.equal(await prisma.goalEntry.count({ where: { userId: user.id } }), 18);
+      assert.equal(
+        await prisma.notification.count({
+          where: { userId: user.id, priority: "URGENT", event: "mfaDisabled" },
+        }),
+        1,
+      );
       assert.deepEqual(repeated._count, { accounts: 6, transactions: 210, categories: 26 });
       const mismatches = await prisma.$queryRaw`
  SELECT a.id FROM "Account" a LEFT JOIN "Transaction" t ON
@@ -476,6 +490,11 @@ if (!process.env.TEST_DATABASE_URL) {
     assert.equal(list.items.filter((item) => item.event === "accountCreated").length, 2);
     assert.equal(list.items[0].action, "/accounts");
     assert.equal(list.items[0].metadata.accountName, input.name);
+    const search = url + "?search=NoTiFiCaTiOn%20AcCoUnT&events=";
+    assert.equal((await call(search, undefined, "GET")).total, 1);
+    assert.equal((await call(search, undefined, "GET", 200, other)).total, 0);
+    assert.equal((await call(search + "&priority=URGENT", undefined, "GET")).total, 0);
+    assert.equal((await call(url + "?search=%25", undefined, "GET")).total, 0);
     assert.equal(
       (await call(url + "?priority=NORMAL&events=accountCreated", undefined, "GET")).total,
       2,
@@ -525,5 +544,198 @@ if (!process.env.TEST_DATABASE_URL) {
     assert.ok(profile.user.avatarUrl.endsWith(second.version));
     await call(path, {}, "DELETE");
     assert.equal((await call("users/me", undefined, "GET")).user.avatarUrl, null);
+  });
+  test("budget scope, leap day, split shares, partial refund, transfer fee and historical replay", async () => {
+    const root = await call("ledger/categories", { name: "Household", type: "expense" });
+    const child = await call("ledger/categories", {
+      name: "Household groceries",
+      type: "expense",
+      parentId: root.id,
+    });
+    const input = {
+      name: "Monthly household",
+      accountId: id,
+      categoryId: root.id,
+      currency: "INR",
+      start: "2024-01-01",
+      amount: "100",
+      rollover: true,
+    };
+    const token = randomUUID();
+    const b = await call("budgets", input, "POST", 201, id, token);
+    assert.equal((await call("budgets", input, "POST", 201, id, token)).id, b.id);
+    await call("budgets", input, "POST", 409);
+    await call("budgets", { ...input, currency: "USD" }, "POST", 409);
+    await call("budgets", input, "POST", 409, other);
+    await call("budgets", { ...input, amount: "0" }, "POST", 400);
+    await call("budgets", input, "POST", 403, id, randomUUID(), "bad");
+    const path = "budgets/" + b.id;
+    await call(path, undefined, "GET", 404, other);
+    const read = () => call(path + "?date=2024-02-29", undefined, "GET");
+    const tx = await call(endpoint, {
+      ...expense,
+      date: "2024-01-31",
+      categoryId: child.id,
+      amount: "80",
+    });
+    const feb = { ...expense, date: "2024-02-29", amount: "12.3456", categoryId: root.id };
+    const purchase = await call(endpoint, feb);
+    await call(endpoint, { ...feb, type: "refund", originalId: purchase.id, amount: "2.3456" });
+    await call(endpoint, {
+      ...expense,
+      date: feb.date,
+      type: "split",
+      splits: [
+        { categoryId: root.id, amount: "4" },
+        { categoryId: child.id, amount: "6" },
+      ],
+    });
+    const transfer = await call(endpoint, {
+      ...expense,
+      date: feb.date,
+      type: "transfer",
+      destinationId: id + "card",
+      fee: "1",
+    });
+    const period = await read();
+    assert.equal(period.limit, "120.0000");
+    assert.equal(period.value, "20.0000");
+    assert.equal(period.end, "2024-02-29");
+    assert.equal((await call(path + "/transactions?date=2024-02-29", undefined, "GET")).length, 3);
+    const custom = await call(path + "/duplicate", {
+      ...input,
+      name: "One day",
+      start: feb.date,
+      end: feb.date,
+      rollover: false,
+      categoryId: null,
+    });
+    const detail = () => call("budgets/" + custom.id, undefined, "GET");
+    assert.equal((await detail()).value, "21.0000");
+    await call(endpoint + "/" + transfer.id, {}, "DELETE");
+    assert.equal((await detail()).value, "20.0000");
+    await call(endpoint + "/" + transfer.id + "/restore", {});
+    assert.equal((await detail()).value, "21.0000");
+    await call(
+      endpoint + "/" + tx.id,
+      { ...expense, date: "2024-01-15", categoryId: root.id, amount: "105" },
+      "PATCH",
+    );
+    assert.equal((await read()).carry, "0.0000");
+    await call(
+      endpoint + "/" + tx.id,
+      { ...expense, date: "2024-01-15", accountId: id + "card", amount: "70" },
+      "PATCH",
+    );
+    assert.equal((await read()).carry, "100.0000");
+    await call(path, { ...input, amount: "130" }, "PATCH");
+    assert.equal((await read()).base, "100.0000");
+    await call(path + "/archive", {});
+    assert.equal((await read()).status, "archived");
+    await call(path + "/restore", {});
+  });
+  test("budget status, notifications and preference enforcement inside ledger writes", async () => {
+    const { today } = await call("budgets", undefined, "GET");
+    const category = await call("ledger/categories", { type: "expense", name: "Weekly meal" });
+    const plan = {
+      name: "Lunch",
+      start: today,
+      end: today,
+      currency: "INR",
+      categoryId: category.id,
+      threshold: 65,
+      amount: "100",
+    };
+    const b = await call("budgets", plan);
+    const post = (amount) =>
+      call(endpoint, { ...expense, date: today, amount, categoryId: category.id });
+    for (const [v, status] of [
+      ["65", "near"],
+      ["1", "near"],
+      ["34", "full"],
+      ["0.0001", "exceeded"],
+    ]) {
+      await post(v);
+      assert.equal((await call("budgets/" + b.id, undefined, "GET")).status, status);
+    }
+    const list = await call("notifications?category=budgets&search=lunch", undefined, "GET");
+    assert.equal(list.total, 4);
+    assert.ok(list.items.every((n) => n.action === "/budgets/" + b.id));
+    await call(
+      "notifications/preferences",
+      {
+        budgets: false,
+        accounts: true,
+        transactions: true,
+        system: true,
+        profile: true,
+        goals: true,
+      },
+      "PATCH",
+    );
+    const muted = await call("budgets", { ...plan, name: "Quiet", accountId: id });
+    assert.equal((await call("notifications?planId=" + muted.id, undefined, "GET")).total, 0);
+  });
+  test("goals preserve balances, lock competing withdrawals, allow correction and deduplicate reminders", async () => {
+    const original = await balance();
+    const { today } = await call("goals", undefined, "GET");
+    const plan = {
+      name: "Travel",
+      category: "travel",
+      currency: "INR",
+      accountId: id,
+      target: "100",
+      initial: "40",
+      planned: "20",
+      deadline: today,
+    };
+    const { id: gid } = await call("goals", plan);
+    const path = "goals/" + gid,
+      post = path + "/contributions",
+      read = () => call(path, undefined, "GET");
+    await call(path, undefined, "GET", 404, other);
+    await call(post, { day: today, amount: "1", withdrawal: false }, "POST", 404, other);
+    assert.equal((await read()).required, "60.0000");
+    const { reminders } = await import("../dist/planning/alerts.js");
+    for (let i = 0; i < 2; i++) await prisma.$transaction((tx) => reminders(tx, id));
+    assert.equal(
+      (await call("notifications?planId=" + gid + "&events=goalReminder", undefined, "GET")).total,
+      1,
+    );
+    const data = { amount: "35", day: today, withdrawal: false };
+    const key = randomUUID();
+    const [a, b] = await Promise.all([
+      call(post, data, "POST", 201, id, key),
+      call(post, data, "POST", 201, id, key),
+    ]);
+    assert.equal(a.entryId, b.entryId);
+    await call(post, data);
+    assert.equal((await read()).over, "10.0000");
+    assert.equal((await read()).status, "completed");
+    await call(post + "/" + a.entryId, { ...data, amount: "25" }, "PATCH");
+    const attempts = await Promise.allSettled([
+      call(post, { ...data, amount: "75", withdrawal: true }),
+      call(post, { ...data, amount: "75", withdrawal: true }),
+    ]);
+    assert.equal(attempts.filter((r) => r.status === "fulfilled").length, 1);
+    assert.equal((await read()).value, "25.0000");
+    assert.equal((await read()).status, "active");
+    await call(post, { ...data, amount: "26", withdrawal: true }, "POST", 409);
+    await call(path + "/pause", {});
+    await call(post, data, "POST", 409);
+    await call(path + "/resume", {});
+    await call(path, { ...plan, target: "25", initial: "0", deadline: null }, "PATCH");
+    assert.equal((await read()).status, "completed");
+    assert.equal((await read()).days, null);
+    assert.equal(
+      (await call("notifications?planId=" + gid + "&events=goalDone", undefined, "GET")).total,
+      1,
+    );
+    await call(path + "/archive", {});
+    await call(path + "/restore", {});
+    assert.ok(
+      (await call(post, undefined, "GET")).some((e) => e.id === a.entryId && e.correctedAt),
+    );
+    assert.equal(await balance(), original);
   });
 }

@@ -126,7 +126,7 @@ export function useWrite() {
       pending.current.input = "";
       window.dispatchEvent(new Event("ledger-saved"));
       await Promise.all(
-        ["dashboard", "ledger", "notifications"].map((key) =>
+        ["dashboard", "ledger", "notifications", "planning"].map((key) =>
           cache.invalidateQueries({ queryKey: [key] }),
         ),
       );

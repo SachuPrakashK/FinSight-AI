@@ -86,3 +86,81 @@ export interface Dashboard {
   recent: RecentTransaction[];
   insights: ("surplus" | "deficit" | "spendingUp" | "spendingDown" | "rateUp" | "leader")[];
 }
+
+export type PlanKind = "budgets" | "goals";
+export interface PlanPoint {
+  day: string;
+  value: string;
+  base: string;
+  carry: string;
+  limit: string;
+  remaining: string;
+  over: string;
+}
+export interface PlanEntry {
+  id: string;
+  day: string;
+  amount: string;
+  notes: string | null;
+  withdrawal: boolean;
+  reference?: string | null;
+  correctedAt?: string | null;
+}
+export interface PlanCard {
+  id: string;
+  name: string;
+  currency: string;
+  accountId: string | null;
+  categoryId: string | null;
+  category: string;
+  color: string;
+  notes: string | null;
+  notify: boolean;
+  origin: string;
+  start: string;
+  end: string | null;
+  monthly: boolean;
+  rollover: boolean;
+  threshold: number;
+  priority: string;
+  planned: string;
+  status: string;
+  indicator: string;
+  days: number | null;
+  archived: boolean;
+  paused: boolean;
+  base: string;
+  limit: string;
+  carry: string;
+  value: string;
+  net: string;
+  remaining: string;
+  percent: string;
+  over: string;
+  required: string | null;
+  average: string | null;
+  estimate: string | null;
+  gap: string | null;
+  projected: string | null;
+  elapsed: number;
+  history: PlanPoint[];
+  series: PlanPoint[];
+}
+export interface PlanPage {
+  today: string;
+  currency: string;
+  items: PlanCard[];
+  total: number;
+  currencies: string[];
+  summary: {
+    limit: string;
+    value: string;
+    remaining: string;
+    percent: string;
+    active: number;
+    near: number;
+    exceeded: number;
+    completed: number;
+    scope: string;
+  };
+}

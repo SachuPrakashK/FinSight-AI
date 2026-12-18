@@ -18,10 +18,11 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
   );
   const password = randomUUID();
   const id = randomUUID();
+  const email = "qa-" + id.slice(0, 8) + "@example.test";
   const errors = [];
   async function capture(name) {
     if (process.env.QA_SCREENSHOTS)
-      await page.screenshot({ path: "qa/4.1.1/" + name + ".png", fullPage: true });
+      await page.screenshot({ path: "qa/4.1.1/" + name + ".png", fullPage: false });
   }
   let server, api, browser, page, base, prisma, token, csrf;
   const demo = buildDemo(id, "2026-12-15");
@@ -72,7 +73,7 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
     await prisma.user.create({
       data: {
         id,
-        email: id + "@example.test",
+        email,
         passwordHash: await argon2.hash(password),
         name: "Ananya",
         preference: { create: {} },
@@ -226,7 +227,7 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
       data: { currentBalance: "999999" },
     });
     const fresh = page.waitForResponse((r) => r.url().includes("/dashboard?period=month"));
-    await page.fill("[name=email]", id + "@example.test");
+    await page.fill("[name=email]", email);
     await page.fill("[name=password]", password);
     await page.locator(".auth-submit").click();
     assert.equal((await fresh).status(), 200);
@@ -251,8 +252,15 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
   test("transaction form, details, edit, search and pagination", async () => {
     await page.goto(base + "transactions");
     await page.locator(".ledger .plain").first().waitFor();
+    const secondPage = page.waitForResponse((response) =>
+      response.url().includes("/ledger/transactions?page=2"),
+    );
     await page.locator(".ledger").getByText("Next", { exact: true }).click();
+    assert.equal((await secondPage).status(), 200);
     await page.waitForURL("**page=2");
+    // The URL changes before the second page of ledger records has loaded.
+    await page.locator(".book .plain").first().waitFor();
+    await page.locator(".ledger footer").getByText("Previous", { exact: true }).waitFor();
     await page.locator(".ledger header .primary").click();
     await page.fill("dialog [name=description]", "=Weekend meal");
     await page.fill("dialog [name=amount]", "125.25");
@@ -389,6 +397,7 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
     await page.locator(".profile-menu img").waitFor({ state: "detached" });
     await capture("removed-hi");
     await page.setViewportSize({ width: 768, height: 980 });
+    await page.locator("#preferences").scrollIntoViewIfNeeded();
     await capture("preferences-hi");
     await page.goto(base + "notifications");
     await page.locator(".notification-item").first().waitFor();
@@ -421,8 +430,92 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
         if (["accounts", "categories", "transactions"].includes(route))
           await page.locator(".ledger header").first().waitFor();
         await page.waitForSelector("html[lang=" + lang + "]");
+        if (route === "profile") {
+          const toggle = page.getByRole("switch").first();
+          await toggle.focus();
+          const before = await toggle.isChecked();
+          await toggle.press("Space");
+          await page.locator("#preferences [role=status]").waitFor();
+          await page.reload();
+          await toggle.waitFor();
+          assert.equal(await toggle.isChecked(), !before);
+          await capture("photo-mobile-" + lang);
+          await page.locator("#preferences").scrollIntoViewIfNeeded();
+          await capture("settings-mobile-" + lang);
+        }
+        if (route === "notifications") {
+          const search = page.locator(".notification-center input");
+          const searched = page.waitForResponse(
+            (response) =>
+              response.url().includes("search=weekend+CASH") && response.status() === 200,
+          );
+          await search.fill("weekend CASH");
+          await searched;
+          await page.waitForFunction(
+            () => document.querySelectorAll(".notification-item").length === 1,
+          );
+          await page
+            .locator(".notification-item")
+            .getByText(/Weekend cash/i)
+            .first()
+            .waitFor();
+          assert.equal(await page.locator(".notification-item").count(), 1);
+          await capture("search-" + lang);
+          const center = page.locator(".notification-center");
+          const item = center.locator(".notification-item");
+          const filters = center.locator("select");
+          assert.equal(await item.locator("a").getAttribute("href"), "/accounts");
+          await filters.first().selectOption("accounts");
+          await filters.nth(1).selectOption("NORMAL");
+          await item.waitFor();
+          await center.locator(":scope > button").click();
+          await page.locator(".notification-badge").waitFor({ state: "detached" });
+          await center.locator('[data-unread="false"]').waitFor();
+          await item.locator("button").first().click();
+          await center.locator('[data-unread="true"]').waitFor();
+          await page.locator(".notification-badge").waitFor();
+          await item.locator("button").first().click();
+          await center.locator('[data-unread="false"]').waitFor();
+          await item.locator("button").last().click();
+          await center.locator(".notification-empty").waitFor();
+          await filters.last().selectOption("archived");
+          await item.locator("button").click();
+          await center.locator(".notification-empty").waitFor();
+          await filters.last().selectOption("all");
+          await item.waitFor();
+          await filters.first().selectOption("");
+          await filters.nth(1).selectOption("");
+          await search.fill("");
+          const bell = page.locator(".notification-trigger");
+          await bell.focus();
+          await bell.press("Enter");
+          const scroll = page.locator(".notification-scroll");
+          await scroll.locator("article").first().waitFor();
+          await scroll.evaluate((el) => (el.scrollTop = el.scrollHeight));
+          assert.ok(
+            await scroll.evaluate(
+              (el) =>
+                el.scrollTop > 0 &&
+                el.nextElementSibling.getBoundingClientRect().bottom <= innerHeight + 1 &&
+                el.previousElementSibling.getBoundingClientRect().top >= 0,
+            ),
+          );
+          await capture("popup-mobile-" + lang);
+          await page.keyboard.press("Escape");
+          await scroll.waitFor({ state: "hidden" });
+          assert.ok(await bell.evaluate((el) => document.activeElement === el));
+        }
         if (route === "transactions") {
-          await page.locator(".ledger header .primary").waitFor();
+          await page.locator(".ledger .plain").first().waitFor();
+          await capture("ledger-mobile-" + lang);
+          await page.locator(".ledger header .primary").click();
+          await page.locator("dialog [name=amount]").fill("123.45");
+          await page.locator("dialog [name=description]").fill("Weekend meal");
+          assert.ok(
+            await page.locator("dialog").evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+          );
+          await capture("entry-mobile-" + lang);
+          await page.keyboard.press("Escape");
           await page.locator(".ledger > footer button").first().click();
           await page.locator("dialog").waitFor();
           await capture("filters-" + lang);
@@ -430,6 +523,28 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
         }
         for (const width of [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440, 1920]) {
           await page.setViewportSize({ width, height: 900 });
+          if (width === 1280) {
+            const links = page.locator(".side-nav a");
+            assert.equal(await links.count(), 6);
+            assert.ok(
+              await links.evaluateAll((nodes) =>
+                nodes.every((el) => {
+                  const r = el.getBoundingClientRect();
+                  return (
+                    r.width > 0 &&
+                    r.top >= 0 &&
+                    r.bottom <= innerHeight &&
+                    el.scrollWidth <= el.clientWidth + 1
+                  );
+                }),
+              ),
+            );
+          }
+          if (
+            [768, 1280].includes(width) &&
+            ["transactions", "notifications", "profile"].includes(route)
+          )
+            await capture(route + "-" + lang + width);
           const bad = await page.evaluate(() =>
             [
               ...document.querySelectorAll(

@@ -1,0 +1,54 @@
+chromium
+✔ planning workspace with populated ledger, bilingual layouts, budgets, goals and notifications (36945.1866ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 37784.1592
+
+firefox
+✔ planning workspace with populated ledger, bilingual layouts, budgets, goals and notifications (39754.4363ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 40491.8496
+
+webkit
+✔ planning workspace with populated ledger, bilingual layouts, budgets, goals and notifications (43017.1255ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 43795.6532
+
+Edge Hindi mobile supplemental check
+✔ Hindi keyboard, forced colors, chart data and mobile savings write (20873.9821ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23037.4701
+
+Edge delayed preferences and draft persistence
+✔ Profile drafts survive delayed locale refresh before save and reload (16428.9248ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18881.8917

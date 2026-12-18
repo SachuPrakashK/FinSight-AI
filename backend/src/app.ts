@@ -1,3 +1,4 @@
+import { planning } from "./planning/routes.js";
 import { ledger } from "./ledger/routes.js";
 import { dashboard } from "./dashboard/dashboard.routes.js";
 import { accounts } from "./accounts/account.routes.js";
@@ -36,6 +37,8 @@ app.use("/api/v1/users", users);
 app.use("/api/v1/users/avatar", avatar);
 app.use("/api/v1/notifications", notifications);
 app.use("/api/v1/ledger", ledger);
+app.use("/api/v1/budgets", planning("budgets"));
+app.use("/api/v1/goals", planning("goals"));
 app.use("/api/v1/accounts", accounts);
 app.use("/api/v1/dashboard", dashboard);
 app.get("/api/v1/health", (_request, response) => {
