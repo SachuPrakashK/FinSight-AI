@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { before, after, test } from "node:test";
 import { createServer } from "vite";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { chromium, firefox, webkit } from "playwright-core";
 import { buildDemo } from "../../backend/prisma/demo.mjs";
 
 if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
@@ -19,6 +19,10 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
   const password = randomUUID();
   const id = randomUUID();
   const errors = [];
+  async function capture(name) {
+    if (process.env.QA_SCREENSHOTS)
+      await page.screenshot({ path: "qa/4.1.1/" + name + ".png", fullPage: true });
+  }
   let server, api, browser, page, base, prisma, token, csrf;
   const demo = buildDemo(id, "2026-12-15");
   const path = "**/api/v1/dashboard?*";
@@ -93,7 +97,16 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
     });
     await prisma.category.createMany({ data: demo.categories });
     await prisma.transaction.createMany({ data: demo.transactions });
-    browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+    browser = await (
+      process.env.QA_ENGINE === "firefox"
+        ? firefox
+        : process.env.QA_ENGINE === "webkit"
+          ? webkit
+          : chromium
+    ).launch({
+      executablePath: process.env.QA_ENGINE ? undefined : process.env.CHROME_PATH,
+      headless: true,
+    });
     page = await browser.newPage({ locale: "en-IN", reducedMotion: "reduce" });
     page.setDefaultTimeout(20000);
     page.on("pageerror", (e) => errors.push(e.message));
@@ -145,12 +158,12 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
     assert.match(await page.locator(".flow .values").innerText(), /76,500/);
     await page.locator(".flow summary").click();
   });
-  for (const lang of ["en", "ml", "hi", "ta"]) {
+  for (const lang of ["en", "hi"]) {
     test("responsive charts and preserved financial values in " + lang, async () => {
       await page.locator(".language-control select").selectOption(lang);
       await page.waitForSelector("html[lang=" + lang + "]");
       await page.evaluate(() => window.scrollTo(0, 0));
-      for (const width of [360, 390, 430, 768, 1024, 1440]) {
+      for (const width of [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440, 1920]) {
         await page.setViewportSize({ width, height: 940 });
         await page.waitForTimeout(450);
         await page.waitForFunction(
@@ -169,7 +182,10 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
           ),
         }));
         if (process.env.QA_SCREENSHOTS && [360, 1440].includes(width))
-          await page.screenshot({ fullPage: true, path: "m3-" + lang + width + ".png" });
+          await page.screenshot({
+            fullPage: true,
+            path: "qa/4.1.1/dashboard-" + lang + width + ".png",
+          });
         assert.ok(metrics.overflow <= 0, JSON.stringify({ width, metrics }));
         assert.deepEqual(metrics.clipped, [], String(width));
         assert.match(metrics.text, /88,500/);
@@ -179,6 +195,7 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
   }
   test("account and currency scopes change values, empty activity and refresh", async () => {
     await page.locator(".language-control select").selectOption("en");
+    await page.waitForSelector("html[lang=en]");
     await page.waitForSelector("html[lang=en]");
     await change(1, demo.accounts[4].id);
     assert.equal(await page.locator(".account-row").count(), 1);
@@ -226,6 +243,7 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
       await page.goto(base + section);
       await page.locator(".ledger header .primary").first().click();
       await page.fill("dialog [name=name]", name);
+      await capture(section + "-form");
       await page.click("dialog .primary");
       await page.locator("article").getByText(name).waitFor();
     }
@@ -294,14 +312,15 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
       ["refund", "originalId"],
     ]) {
       await page.selectOption("dialog [name=type]", type);
+      if (type === "split") await capture("split");
       await page.locator('dialog [name="' + field + '"]').waitFor();
     }
     await page.keyboard.press("Escape");
-    for (const lang of ["en", "ml", "ta", "hi"]) {
+    for (const lang of ["en", "hi"]) {
       await page.setViewportSize({ width: 1440, height: 940 });
       await page.locator(".language-control select").selectOption(lang);
       await page.waitForSelector("html[lang=" + lang + "]");
-      for (const width of [360, 390, 430, 768, 1024, 1440]) {
+      for (const width of [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440, 1920]) {
         await page.setViewportSize({ width, height: 940 });
         assert.ok(
           await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -310,5 +329,127 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
       }
     }
     assert.deepEqual(errors, []);
+  });
+  test("profile edits synchronize and the notification panel supports keyboard dismissal", async () => {
+    await page.setViewportSize({ width: 1440, height: 940 });
+    await page.goto(base + "profile");
+    await page.locator(".language-control select").selectOption("en");
+    await page.locator(".profile-page input[name=name]").fill("FinSight QA");
+    await page.locator(".profile-page form button").click();
+    await page.locator(".sidebar-footer").getByText("FinSight QA").waitFor();
+    await page.reload();
+    assert.equal(await page.locator(".profile-page input[name=name]").inputValue(), "FinSight QA");
+    await page.locator(".language-control select").selectOption("en");
+    await page.waitForSelector("html[lang=en]");
+    await page.locator(".notification-trigger").click();
+    const panel = page.getByRole("dialog", { name: "Notifications" });
+    await panel.getByText("Profile updated").waitFor();
+    await capture("notification-popup");
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    for (const width of [320, 360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+  });
+  test("profile menu, settings persistence, upload preview, removal and notification history", async () => {
+    page.setDefaultTimeout(15000);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(base + "profile");
+    await page.locator(".profile-menu summary").click();
+    await page.locator(".profile-menu nav").waitFor();
+    await capture("profile-menu");
+    await page.keyboard.press("Escape");
+    await page.locator(".profile-menu nav").waitFor({ state: "hidden" });
+    await page.locator("[name=preferredCurrency]").fill("USD");
+    await page.locator(".language-control select").selectOption("hi");
+    await page.waitForSelector("html[lang=hi]");
+    await page.waitForFunction(
+      () => document.querySelector("[name=preferredLanguage]").value === "hi",
+    );
+    await page.locator(".profile-page form button").click();
+    await page.locator(".profile-page form + [role=status]").waitFor();
+    await page.reload();
+    assert.equal(await page.locator("[name=preferredCurrency]").inputValue(), "USD");
+    await page.waitForSelector("html[lang=hi]");
+    const editor = page.locator(".avatar-editor");
+    const buffer = await editor.locator(".avatar").screenshot();
+    await editor
+      .locator("input")
+      .setInputFiles({ name: "initials.png", mimeType: "image/png", buffer });
+    await editor.locator("img").waitFor();
+    await capture("preview-hi");
+    await editor.locator("footer button").first().click();
+    await page.locator(".profile-menu img").waitFor();
+    await capture("profile-hi");
+    await editor.locator("footer button:visible").click();
+    await editor.locator("dialog[open]").waitFor();
+    await capture("confirm-hi");
+    await editor.locator("dialog button").last().click();
+    await page.locator(".profile-menu img").waitFor({ state: "detached" });
+    await capture("removed-hi");
+    await page.setViewportSize({ width: 768, height: 980 });
+    await capture("preferences-hi");
+    await page.goto(base + "notifications");
+    await page.locator(".notification-item").first().waitFor();
+    await capture("notifications-hi");
+    await page.locator(".notification-item").first().locator("button").last().click();
+    await page.locator(".notification-center select").last().selectOption("archived");
+    await page.locator(".notification-item").first().waitFor();
+    await capture("archived-hi");
+    await page.setViewportSize({ width: 375, height: 810 });
+    await page.locator(".mobile-menu").click();
+    await page.locator(".sidebar-open").waitFor();
+    await page.waitForTimeout(350);
+    await capture("mobile-menu-hi");
+    await page.locator(".sidebar-footer a").click();
+    await page.locator(".sidebar-open").waitFor({ state: "detached" });
+    for (const lang of ["hi", "en"]) {
+      await page.locator(".language-control select").selectOption(lang);
+      await page.waitForSelector("html[lang=" + lang + "]");
+      for (const route of [
+        "profile",
+        "notifications",
+        "accounts",
+        "categories",
+        "transactions",
+        "budgets",
+        "goals",
+      ]) {
+        await page.goto(base + route);
+        await page.locator("main h1").first().waitFor();
+        if (["accounts", "categories", "transactions"].includes(route))
+          await page.locator(".ledger header").first().waitFor();
+        await page.waitForSelector("html[lang=" + lang + "]");
+        if (route === "transactions") {
+          await page.locator(".ledger header .primary").waitFor();
+          await page.locator(".ledger > footer button").first().click();
+          await page.locator("dialog").waitFor();
+          await capture("filters-" + lang);
+          await page.keyboard.press("Escape");
+        }
+        for (const width of [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440, 1920]) {
+          await page.setViewportSize({ width, height: 900 });
+          const bad = await page.evaluate(() =>
+            [
+              ...document.querySelectorAll(
+                ".topbar-actions,main h1,main article,main form,.mobile-nav-link",
+              ),
+            ]
+              .filter((el) => {
+                const r = el.getBoundingClientRect();
+                return r.width && (r.left < -1 || r.right > innerWidth + 1);
+              })
+              .map((el) => el.className),
+          );
+          assert.deepEqual(bad, [], route + lang + width);
+          assert.ok(
+            await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+            route + lang + width,
+          );
+        }
+        await page.setViewportSize({ width: 375, height: 810 });
+      }
+    }
   });
 }

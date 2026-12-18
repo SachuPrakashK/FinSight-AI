@@ -254,6 +254,7 @@ if (!process.env.TEST_DATABASE_URL) {
         include: { _count: { select: { accounts: true, transactions: true, categories: true } } },
       });
       assert.equal(repeated.passwordHash, user.passwordHash);
+      assert.equal(await prisma.notification.count({ where: { userId: user.id } }), 28);
       assert.deepEqual(repeated._count, { accounts: 6, transactions: 210, categories: 26 });
       const mismatches = await prisma.$queryRaw`
  SELECT a.id FROM "Account" a LEFT JOIN "Transaction" t ON
@@ -463,5 +464,66 @@ if (!process.env.TEST_DATABASE_URL) {
     assert.deepEqual(saved.tags, [tag.id]);
     assert.equal(saved.categoryId, category.id);
     await call("ledger/categories", { ...category, parentId: category.id }, "POST", 400);
+  });
+
+  test("account notifications are private, deduplicated and respect preferences", async () => {
+    const url = "notifications";
+    const input = { name: "Notification account", accountType: "cash", currency: "INR" };
+    const key = randomUUID();
+    await call("accounts", input, "POST", 201, id, key);
+    await call("accounts", input, "POST", 201, id, key);
+    const list = await call(url + "?category=accounts", undefined, "GET");
+    assert.equal(list.items.filter((item) => item.event === "accountCreated").length, 2);
+    assert.equal(list.items[0].action, "/accounts");
+    assert.equal(list.items[0].metadata.accountName, input.name);
+    assert.equal(
+      (await call(url + "?priority=NORMAL&events=accountCreated", undefined, "GET")).total,
+      2,
+    );
+    await call(url + "?priority=bad", undefined, "GET", 400);
+    const { destinations, metadataSchema } = await import("../dist/notifications/service.js");
+    assert.equal(destinations.safeParse("//example.com").success, false);
+    assert.equal(metadataSchema.safeParse({ token: "sensitive" }).success, false);
+    assert.equal(metadataSchema.safeParse({ accountName: "x".repeat(151) }).success, false);
+    await call(url + "/preferences", { security: false }, "PATCH", 400);
+    const path = url + "/" + list.items[0].id;
+    await call(path, { action: "read" }, "PATCH", 404, other);
+    await call(path, { action: "read" }, "PATCH");
+    await call(path, { action: "unread" }, "PATCH");
+    await call(url + "/read-all", {}, "POST", 200);
+    assert.equal((await call(url + "/unread-count", undefined, "GET")).count, 0);
+    await call(path, { action: "archive" }, "PATCH");
+    await call(path, { action: "restore" }, "PATCH");
+    await call(path, { action: "archive" }, "PATCH");
+    assert.equal((await call(url + "?status=archived", undefined, "GET")).total, 1);
+    await call(
+      url + "/preferences",
+      { accounts: false, transactions: true, system: true },
+      "PATCH",
+    );
+    await call("accounts", { ...input, name: "Quiet account" });
+    assert.equal((await call(url + "?category=accounts", undefined, "GET")).total, 1);
+    assert.equal((await call(url, undefined, "GET", 200, other)).total, 0);
+  });
+
+  test("profile photos reject non-images and can be replaced and removed", async () => {
+    const sharp = (await import("sharp")).default;
+    const path = "users/avatar";
+    const photo = await sharp({
+      create: { width: 40, height: 40, channels: 3, background: "green" },
+    })
+      .png()
+      .toBuffer();
+    const payload = { base64: photo.toString("base64") };
+    await call(path, { base64: "YWJj" }, "POST", 400);
+    await call(path, payload, "POST", 403, id, randomUUID(), "wrong");
+    const first = await call(path, payload);
+    const second = await call(path, payload);
+    assert.notEqual(first.version, second.version);
+    await call(path, undefined, "GET", 404, other);
+    const profile = await call("users/me", undefined, "GET");
+    assert.ok(profile.user.avatarUrl.endsWith(second.version));
+    await call(path, {}, "DELETE");
+    assert.equal((await call("users/me", undefined, "GET")).user.avatarUrl, null);
   });
 }

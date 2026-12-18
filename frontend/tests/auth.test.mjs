@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test, before, after, beforeEach, afterEach } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
-import { chromium } from "playwright-core";
+import { chromium, firefox, webkit } from "playwright-core";
 import { readFile } from "node:fs/promises";
 
 if (!process.env.CHROME_PATH) {
@@ -38,7 +38,16 @@ if (!process.env.CHROME_PATH) {
     });
     await server.listen();
     base = server.resolvedUrls.local[0];
-    browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true });
+    browser = await (
+      process.env.QA_ENGINE === "firefox"
+        ? firefox
+        : process.env.QA_ENGINE === "webkit"
+          ? webkit
+          : chromium
+    ).launch({
+      executablePath: process.env.QA_ENGINE ? undefined : process.env.CHROME_PATH,
+      headless: true,
+    });
   });
   after(async () => {
     await browser?.close();
@@ -100,9 +109,9 @@ if (!process.env.CHROME_PATH) {
     user = { ...profile };
     await visit("account");
     await page.waitForSelector("html[lang=hi]");
-    await page.locator("select").selectOption("ml");
-    await page.waitForSelector("html[lang=ml]");
-    assert.equal(user.preferredLanguage, "ml");
+    await page.locator("select").selectOption("en");
+    await page.waitForSelector("html[lang=en]");
+    assert.equal(user.preferredLanguage, "en");
     await page.reload();
     await page.locator(".auth-submit").nth(1).click();
     await page.waitForURL("**/login");
@@ -134,15 +143,20 @@ if (!process.env.CHROME_PATH) {
       assert.equal(requests.find((r) => r.path === "verify").body.code, code);
     });
   }
-  test("browser locale detection and local preference survive reload", async () => {
-    await page.addInitScript(() =>
-      Object.defineProperty(navigator, "language", { value: "ta-IN" }),
-    );
+  test("English fallback and local preference survive reload", async () => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("finsight-language"))
+        localStorage.setItem("finsight-language", "fr");
+    });
     await visit("login");
-    assert.equal(await page.locator("html").getAttribute("lang"), "ta");
-    await page.locator("select").selectOption("ml");
+    assert.equal(await page.locator("html").getAttribute("lang"), "en");
+    assert.deepEqual(
+      await page.locator("select option").evaluateAll((options) => options.map((o) => o.value)),
+      ["en", "hi"],
+    );
+    await page.locator("select").selectOption("hi");
     await page.reload();
-    await page.waitForSelector("html[lang=ml]");
+    await page.waitForSelector("html[lang=hi]");
   });
   test(
     "real session, preference, enrollment and recovery login",
@@ -185,11 +199,11 @@ if (!process.env.CHROME_PATH) {
         await login();
         await page.waitForURL(base);
         await visit("account");
-        await page.locator("select").selectOption("ta");
-        await page.waitForSelector("html[lang=ta]");
+        await page.locator("select").selectOption("hi");
+        await page.waitForSelector("html[lang=hi]");
         assert.equal(
           (await prisma.user.findUniqueOrThrow({ where: { email } })).preferredLanguage,
-          "ta",
+          "hi",
         );
         await fill("password", password);
         const setup = page.waitForResponse((res) => res.url().endsWith("/2fa/setup"));
@@ -210,7 +224,7 @@ if (!process.env.CHROME_PATH) {
         await fill("code", recovery);
         await submit();
         await page.waitForURL(base);
-        await page.waitForSelector("html[lang=ta]");
+        await page.waitForSelector("html[lang=hi]");
         await visit("account");
         await page.locator("[name=code]").waitFor();
       } finally {
@@ -220,7 +234,7 @@ if (!process.env.CHROME_PATH) {
       }
     },
   );
-  for (const lang of ["en", "ml", "hi", "ta"]) {
+  for (const lang of ["en", "hi"]) {
     test(lang + " authentication pages fit mobile, tablet and desktop", async () => {
       const locale = JSON.parse(
         await readFile(new URL("../src/i18n/locales/" + lang + ".json", import.meta.url), "utf8"),
@@ -240,7 +254,7 @@ if (!process.env.CHROME_PATH) {
         await visit(path);
         await page.waitForSelector("html[lang=" + lang + "]");
         assert.equal(await page.locator("h1").innerText(), locale.auth[key + "Title"]);
-        for (const width of [360, 390, 430, 768, 1440]) {
+        for (const width of [320, 360, 375, 390, 414, 430, 768, 1024, 1280, 1440, 1920]) {
           await page.setViewportSize({ width, height: 850 });
           const fits = await page.evaluate(() =>
             [
@@ -249,8 +263,11 @@ if (!process.env.CHROME_PATH) {
             ].every((el) => el.scrollWidth <= el.clientWidth + 1),
           );
           assert.ok(fits, path + " " + width);
-          if (process.env.QA_SCREENSHOTS && path === "register" && [360, 1440].includes(width))
-            await page.screenshot({ path: "qa-" + lang + width + ".png", fullPage: true });
+          if (process.env.QA_SCREENSHOTS && [360, 1440].includes(width))
+            await page.screenshot({
+              path: "qa/4.1.1/" + path + "-" + lang + width + ".png",
+              fullPage: true,
+            });
         }
       }
     });

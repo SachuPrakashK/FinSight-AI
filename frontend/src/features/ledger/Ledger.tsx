@@ -51,7 +51,7 @@ export default function Ledger({ section }: { section: string }) {
   }, []);
   const query = useLedger<Catalog>("catalog");
   return (
-    <section className="ledger">
+    <section className="ledger workspace">
       <h1>{label(section)}</h1>
       {saved && (
         <div className="saved" role="status">

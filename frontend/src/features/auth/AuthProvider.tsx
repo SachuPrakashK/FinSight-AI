@@ -7,8 +7,10 @@ export interface AuthUser {
   hasPassword: boolean;
   id: string;
   name: string;
+  createdAt: string;
+  avatarUrl: string | null;
   email: string;
-  preferredLanguage: string;
+  preferredLanguage: "en" | "hi";
   preferredCurrency: string;
   emailVerifiedAt: string | null;
   twoFactorEnabled: boolean;
@@ -37,7 +39,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!session.isLoading) setReady(true);
   }, [session.isLoading]);
   useEffect(() => {
-    if (user?.preferredLanguage) void i18n.changeLanguage(user.preferredLanguage);
+    if (user?.preferredLanguage)
+      void i18n.changeLanguage(user.preferredLanguage === "hi" ? "hi" : "en");
   }, [user?.preferredLanguage]);
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -46,13 +49,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       refresh: async () => {
         await queryClient.cancelQueries({ queryKey: ["auth", "me"] });
         const data = await request<{ user: AuthUser }>("/auth/me");
+        const previous = queryClient.getQueryData<{ user: AuthUser }>(["auth", "me"]);
         queryClient.setQueryData(["auth", "me"], data);
+        if (previous?.user?.preferredCurrency !== data.user.preferredCurrency)
+          void queryClient.invalidateQueries({ queryKey: ["dashboard", data.user.id] });
+        void queryClient.invalidateQueries({ queryKey: ["notifications", data.user.id] });
       },
       logout: async (all = false) => {
         await request(all ? "/auth/logout-all" : "/auth/logout", {});
         await queryClient.cancelQueries({ queryKey: ["auth", "me"] });
         queryClient.removeQueries({ queryKey: ["dashboard"] });
         queryClient.removeQueries({ queryKey: ["ledger"] });
+        queryClient.removeQueries({ queryKey: ["notifications"] });
         queryClient.setQueryData(["auth", "me"], null);
       },
     }),

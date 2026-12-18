@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -58,6 +59,7 @@ export function EntryForm({
   close: () => void;
 }) {
   const { label, name } = useLabels();
+  const { t } = useTranslation();
   const { row, mode } = draft;
   const editing = mode === "edit";
   const refund = mode === "refund";
@@ -174,7 +176,13 @@ export function EntryForm({
           </label>
           <label>
             {label("amount")} {currency}
-            <input className="amount" inputMode="decimal" required {...register("amount")} />
+            <input
+              className="amount"
+              inputMode="decimal"
+              placeholder="0.00"
+              required
+              {...register("amount")}
+            />
           </label>
           <label>
             {label("account")}
@@ -191,7 +199,7 @@ export function EntryForm({
               <label>
                 {label("destination")}
                 <select required {...register("destinationId")}>
-                  <option value="">—</option>
+                  <option value="">{label("chooseDestination")}</option>
                   {active
                     .filter((a) => a.id !== watch("accountId"))
                     .map((a) => (
@@ -203,14 +211,14 @@ export function EntryForm({
               </label>
               <label>
                 {label("fee")}
-                <input inputMode="decimal" {...register("fee")} />
+                <input inputMode="decimal" placeholder="0.00" {...register("fee")} />
               </label>
             </>
           )}
           {type === "refund" && (
             <label>
               {label("original")}
-              <input {...register("originalId")} />
+              <input placeholder={t("placeholders.original")} {...register("originalId")} />
             </label>
           )}
           {type === "split" ? (
@@ -223,12 +231,13 @@ export function EntryForm({
                     aria-label={label("category")}
                     {...register(`splits.${i}.categoryId`)}
                   >
-                    <option value="">—</option>
+                    <option value="">{label("chooseCategory")}</option>
                     {categories}
                   </select>
                   <input
                     required
                     inputMode="decimal"
+                    placeholder={t("placeholders.split")}
                     aria-label={label("amount")}
                     {...register(`splits.${i}.amount`)}
                   />
@@ -249,7 +258,7 @@ export function EntryForm({
               <label>
                 {label("category")}
                 <select {...register("categoryId")}>
-                  <option value="">—</option>
+                  <option value="">{label("uncategorized")}</option>
                   {categories}
                 </select>
               </label>
@@ -261,11 +270,15 @@ export function EntryForm({
           </label>
           <label>
             {label("description")}
-            <input required {...register("description")} />
+            <input
+              required
+              placeholder={t("placeholders.description")}
+              {...register("description")}
+            />
           </label>
           <label>
             {label("merchant")}
-            <input {...register("merchant")} />
+            <input placeholder={t("placeholders.merchant")} {...register("merchant")} />
           </label>
           <label>
             {label("payment")}
@@ -291,7 +304,7 @@ export function EntryForm({
           </label>
           <label>
             {label("notes")}
-            <textarea {...register("notes")} />
+            <textarea placeholder={t("placeholders.notes")} {...register("notes")} />
           </label>
           <label>
             {label("receipt")} · 700 KB

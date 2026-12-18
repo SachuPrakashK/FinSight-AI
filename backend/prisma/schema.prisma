@@ -8,6 +8,8 @@ datasource db {
 }
 
 model User {
+  notifications Notification[]
+  profileImage ProfileImage?
   tags                     Tag[]
   requests                 LedgerRequest[]
   id                       String                   @id @default(cuid())
@@ -38,6 +40,40 @@ model User {
   passwordResetTokens      PasswordResetToken[]
   recoveryCodes            TwoFactorRecoveryCode[]
   mfaChallenges            MfaLoginChallenge[]
+}
+
+model ProfileImage {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content Bytes
+  version String
+}
+
+enum NotificationPriority {
+ LOW
+ NORMAL
+ HIGH
+ URGENT
+}
+
+model Notification {
+ priority NotificationPriority @default(NORMAL)
+ metadata Json @default("{}")
+ action String?
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event String
+  category String
+  eventKey String
+  createdAt DateTime @default(now())
+  readAt DateTime?
+  archivedAt DateTime?
+
+  @@unique([userId, eventKey])
+ @@index([userId, archivedAt, priority, createdAt])
+  @@index([userId, archivedAt, createdAt])
+  @@index([userId, archivedAt, readAt])
 }
 
 model Session {

@@ -8,7 +8,7 @@
 - Google previously issued sessions directly. Both login methods now check the active user under a database lock. Challenge consumption, recovery consumption, audit logging and session creation commit together. Concurrent attempts produced one successful session. Verification and password reset tokens use conditional one-time updates.
 - The API checks CSRF on authenticated writes, rejects unexpected browser origins, uses fixed redirects, avoids logging exception payloads and rejects deleted and deactivated users. Password reset and global logout invalidate outstanding challenges.
 - Express configuration is separate from the auth and user modules. Seven lazy-loaded pages replace the combined AuthPages.tsx file. Form validation, shared controls, HTTP requests and session state have distinct responsibilities.
-- English, Malayalam, Hindi and Tamil share translation keys. Validation and errors use localized codes. Browser detection, local storage, document language, database preferences and localized email were exercised. Recovery mode accepts ten alphanumeric hexadecimal characters instead of a six-digit numeric OTP.
+- English and Hindi share translation keys. Validation and errors use localized codes. Browser detection, local storage, document language, database preferences and localized email were exercised. Recovery mode accepts ten alphanumeric hexadecimal characters instead of a six-digit numeric OTP.
 - Demo transaction matching no longer uses the timestamp of each run.
 
 ## Verification evidence
@@ -25,7 +25,7 @@
 | npm run format:check                    | Passed                                                                                                                 |
 | npm run build                           | Passed shared, API and production frontend builds                                                                      |
 
-Chromium checked all seven auth pages in all four languages at 360, 390, 430, 768 and 1440 pixels. No horizontal overflow was detected in the checked elements. Visual review of registration screenshots covered all four languages at 360 pixels and the three Indic scripts at 1440 pixels. Browser interactions were automated. The full-stack test registered a user, saved Tamil in PostgreSQL, enrolled TOTP, logged out, signed in with a recovery code and restored Tamil. Other UI tests used controlled API responses. The temporary database was stopped after verification.
+Earlier Chromium checks covered authentication and session recovery. See the latest report for current language coverage.
 
 ## Release considerations
 
@@ -77,8 +77,6 @@ Live Google OAuth, SMTP delivery, Vercel routing, physical devices and non-Chrom
 - `frontend/src/i18n/index.ts`
 - `frontend/src/i18n/locales/en.json`
 - `frontend/src/i18n/locales/hi.json`
-- `frontend/src/i18n/locales/ml.json`
-- `frontend/src/i18n/locales/ta.json`
 - `frontend/src/styles.css`
 - `frontend/tailwind.config.js`
 - `frontend/vite.config.ts`

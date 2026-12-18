@@ -1,4 +1,5 @@
 import express from "express";
+import { notificationData, recordNotification } from "../notifications/service.js";
 
 import { prisma } from "../db.js";
 import { hashToken, hashPassword, verifyPassword } from "../security.js";
@@ -45,6 +46,9 @@ auth.post(
         passwordHash: await hashPassword(body.password),
         preferredLanguage: body.language,
         preference: { create: { language: body.language } },
+        notifications: {
+          create: notificationData("registered", "signup"),
+        },
       },
     });
 
@@ -131,6 +135,7 @@ auth.post(
       });
       if (!consumed.count) throw new AuthError("TOKEN_INVALID");
       await tx.user.update({ where: { id: record.userId }, data: { emailVerifiedAt: new Date() } });
+      await recordNotification(tx, record.userId, "emailVerified", record.id);
     });
     res.json({ data: { verified: true } });
   }),
@@ -159,6 +164,7 @@ auth.post(
         data: { ...clearPending, passwordHash: await hashPassword(body.password) },
       });
       await revokeSessions(tx, user.id);
+      await recordNotification(tx, user.id, "passwordReset", record.id);
     });
     res.json({ data: { reset: true } });
   }),

@@ -1,12 +1,13 @@
+import { GoogleButton } from "./GoogleButton";
 import { Link, useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AuthLayout, PasswordInput, EmailInput, AuthError } from "./AuthLayout";
 import { AuthForm } from "./AuthForm";
 import { credentials } from "./validation";
 import { useAuth } from "./AuthProvider";
-import { request, API } from "./api";
+import { request } from "./api";
 export function LoginPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const auth = useAuth();
   const [params] = useSearchParams();
@@ -42,14 +43,7 @@ export function LoginPage() {
         <EmailInput />
         <PasswordInput />
       </AuthForm>
-      <a
-        className="google-signin"
-        href={
-          API + "/api/v1/auth/google?language=" + encodeURIComponent(i18n.resolvedLanguage ?? "en")
-        }
-      >
-        {t("auth.google")}
-      </a>
+      <GoogleButton />
     </AuthLayout>
   );
 }

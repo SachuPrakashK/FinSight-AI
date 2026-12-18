@@ -1,3 +1,4 @@
+import { GoogleButton } from "./GoogleButton";
 import { useTranslation } from "react-i18next";
 import { useFormContext } from "react-hook-form";
 import { useState } from "react";
@@ -12,7 +13,7 @@ function RegistrationFields() {
     <>
       <label>
         {t("auth.name")}
-        <input autoComplete="name" {...register("name")} />
+        <input autoComplete="name" placeholder={t("profile.fullName")} {...register("name")} />
       </label>
       <EmailInput />
       <PasswordInput newPassword />
@@ -43,6 +44,7 @@ export function RegisterPage() {
       >
         <RegistrationFields />
       </AuthForm>
+      <GoogleButton />
       {preview && <a href={preview}>{t("auth.verifyAction")}</a>}
     </AuthLayout>
   );

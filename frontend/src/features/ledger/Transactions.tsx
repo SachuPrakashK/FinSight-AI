@@ -24,7 +24,7 @@ export function Transactions({ catalog }: { catalog: Catalog }) {
   const [detail, setDetail] = useState("");
   const [ids, select] = useState<string[]>([]);
   const [search, setSearch] = useState(params.get("q") ?? "");
-  const { label, name, money, locale } = useLabels();
+  const { t, label, name, money, locale } = useLabels();
   const write = useWrite();
   const filters = new URLSearchParams(params);
   filters.delete("adjust");
@@ -75,7 +75,7 @@ export function Transactions({ catalog }: { catalog: Catalog }) {
     <label key={k}>
       {label(k)}
       <select name={k} defaultValue={sheet === "bulk" ? "" : (filters.get(k) ?? "")}>
-        <option value="">—</option>
+        <option value="">{label(sheet === "bulk" ? "unchanged" : "any")}</option>
         {options[k]?.map(([v, n]) => (
           <option value={v} key={v}>
             {n}
@@ -105,6 +105,7 @@ export function Transactions({ catalog }: { catalog: Catalog }) {
         <footer>
           <button
             className="primary"
+            disabled={!query.data}
             onClick={() => setDraft({ mode: "add", account: params.get("accountId") ?? undefined })}
           >
             <Plus />
@@ -162,6 +163,7 @@ export function Transactions({ catalog }: { catalog: Catalog }) {
               <label key={k}>
                 {label(k)}
                 <input
+                  placeholder={["start", "end"].includes(k) ? undefined : t("placeholders." + k)}
                   name={k}
                   defaultValue={filters.get(k) ?? ""}
                   type={["start", "end"].includes(k) ? "date" : "text"}

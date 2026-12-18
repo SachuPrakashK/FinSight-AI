@@ -5,6 +5,7 @@ import { config } from "../config.js";
 import { safeEqual } from "../security.js";
 import { prisma } from "../db.js";
 import { asyncRoute, authLimiter, cookieOptions, oauthStateCookie, getCookie } from "./http.js";
+import { notificationData } from "../notifications/service.js";
 import { languages } from "./auth.validation.js";
 import { signIn } from "./session.service.js";
 export const google = Router();
@@ -96,6 +97,7 @@ google.get(
             emailVerifiedAt: new Date(),
             preferredLanguage,
             preference: { create: { language: preferredLanguage } },
+            notifications: { create: notificationData("registered", "signup") },
             oauthAccounts: { create: { provider: "google", providerAccountId: claims.sub } },
           },
         });

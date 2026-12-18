@@ -46,7 +46,7 @@ if (!database) {
     confirmPassword: password,
     name: "Test Owner",
     termsAccepted: true,
-    language: "ta",
+    language: "hi",
   };
   const owner = () => prisma.user.findUniqueOrThrow({ where: { email: credentials.email } });
   beforeEach(() => authLimiter.resetKey("127.0.0.1"));
@@ -101,7 +101,7 @@ if (!database) {
     const user = await owner();
     assert.match(user.passwordHash, /^\$argon2id/);
     assert.ok(await verifyPassword(user.passwordHash, password));
-    assert.match(mail.at(-1).subject, /மின்னஞ்சலை உறுதிப்படுத்தவும்/);
+    assert.match(mail.at(-1).subject, /ईमेल सत्यापित करें/);
   });
   test("duplicate registration is case insensitive", async () => {
     await call("/register", { ...registration, email: credentials.email.toUpperCase() }, 409);
@@ -137,11 +137,12 @@ if (!database) {
   test("preferences persist and cannot target another user", async () => {
     const other = client();
     const email = "other" + suffix;
+    await call("/users/preferences", { language: "fr" }, 400);
     const { data } = await other.call("/register", { ...registration, email }, 201);
     await other.call("/login", { email, password });
-    await call("/users/preferences", { userId: data.user.id, language: "ml" });
-    assert.equal((await owner()).preferredLanguage, "ml");
-    assert.equal((await other.call("/users/preferences")).data.language, "ta");
+    await call("/users/preferences", { userId: data.user.id, language: "en" });
+    assert.equal((await owner()).preferredLanguage, "en");
+    assert.equal((await other.call("/users/preferences")).data.language, "hi");
   });
   test("expired sessions cannot be restored", async () => {
     await prisma.session.update({
@@ -293,7 +294,7 @@ if (!database) {
   });
   test("recovery rejects expired and reused tokens and revokes sessions", async () => {
     await call("/forgot-password", credentials);
-    assert.match(mail.at(-1).subject, /പാസ്/);
+    assert.match(mail.at(-1).subject, /Reset your password/);
     const token = lastToken();
     await prisma.passwordResetToken.update({
       where: { tokenHash: hashToken(token) },
