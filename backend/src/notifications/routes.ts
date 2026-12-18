@@ -15,6 +15,7 @@ const list = z
     status: z.enum(["all", "read", "unread", "archived"]).default("all"),
     category: z.enum(["security", "transactions", "accounts", "profile", "system"]).optional(),
     priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).optional(),
+    search: z.string().trim().min(1).max(150).optional(),
     events: z.string().max(250).optional(),
   })
   .strict();
@@ -22,14 +23,25 @@ const list = z
 notifications.get(
   "/",
   asyncRoute(async (req, res) => {
-    const { page, status, category, priority, events } = list.parse(req.query);
+    const { page, status, category, priority, search, events } = list.parse(req.query);
+    const matches: Prisma.NotificationWhereInput[] = [];
+    if (events !== undefined) matches.push({ event: { in: events.split(",") } });
+    if (search)
+      matches.push({
+        event: "accountCreated",
+        metadata: {
+          path: ["accountName"],
+          string_contains: search.replace(/[\\%_]/g, (char) => "\\" + char),
+          mode: "insensitive",
+        },
+      });
     const where: Prisma.NotificationWhereInput = {
       userId: currentUser(res).id,
       archivedAt: status === "archived" ? { not: null } : null,
       readAt: status === "read" ? { not: null } : status === "unread" ? null : undefined,
       category,
       priority,
-      event: events === undefined ? undefined : { in: events.split(",") },
+      OR: matches.length ? matches : undefined,
     };
     const [items, total] = await prisma.$transaction([
       prisma.notification.findMany({

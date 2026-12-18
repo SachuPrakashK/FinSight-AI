@@ -69,7 +69,9 @@
     "formats": "JPEG, PNG or WebP · up to 630 KB",
     "cancel": "Cancel",
     "confirm": "Delete your profile photo?",
-    "invalid": "Enter a name of at least two characters and a three-letter currency code."
+    "invalid": "Enter a name of at least two characters and a three-letter currency code.",
+    "upload": "Choose a photo",
+    "replace": "Replace photo"
   },
   "auth": {
     "loginTitle": "Welcome back",

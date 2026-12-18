@@ -168,17 +168,30 @@ try {
     ["accountCreated", "accounts"],
     ["csvImported", "transactions"],
   ];
+  const extraEvents = [
+    ["mfaDisabled", "security"],
+    ["photoUpdated", "profile"],
+    ["photoRemoved", "profile"],
+    ["preferencesUpdated", "profile"],
+  ];
   const today = process.env.DEMO_DATE || new Date().toISOString().slice(0, 10);
   await prisma.notification.createMany({
-    data: Array.from({ length: 28 }, (_, index) => {
-      const [event, category] = events[index % events.length];
-      const createdAt = new Date(Date.parse(today) - index * 86400000);
+    data: Array.from({ length: 28 + extraEvents.length }, (_, index) => {
+      const [event, category] =
+        index < 28 ? events[index % events.length] : extraEvents[index - 28];
+      const createdAt = new Date(Date.parse(today) - (index < 28 ? index : index - 28) * 86400000);
       return {
         userId: id,
         event,
         category,
         priority:
-          event === "passwordReset" ? "HIGH" : event === "profileUpdated" ? "LOW" : "NORMAL",
+          event === "mfaDisabled"
+            ? "URGENT"
+            : event === "passwordReset"
+              ? "HIGH"
+              : category === "profile" && event !== "photoRemoved"
+                ? "LOW"
+                : "NORMAL",
         metadata: event === "accountCreated" ? { accountName: "Personal Savings" } : {},
         action:
           event === "registered"
@@ -190,7 +203,7 @@ try {
                 : "/" + category,
         eventKey: "demo:" + index,
         createdAt,
-        readAt: index < 6 ? null : createdAt,
+        readAt: index < 6 || index >= 28 ? null : createdAt,
         archivedAt: index === 14 ? createdAt : null,
       };
     }),

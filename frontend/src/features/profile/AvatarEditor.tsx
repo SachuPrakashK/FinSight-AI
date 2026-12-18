@@ -57,11 +57,14 @@ export function AvatarEditor() {
   return (
     <div className="avatar-editor">
       <Avatar user={user} preview={preview} />
-      <label>
-        <Camera size={18} /> {t("profile.photo")}
-        <small>{t("profile.formats")}</small>
+      <label className="photo-picker">
+        <span>
+          <Camera aria-hidden="true" size={18} />
+          {t(user.avatarUrl ? "profile.replace" : "profile.upload")}
+        </span>
         <input
           type="file"
+          aria-describedby="photo-help"
           accept="image/jpeg,image/png,image/webp"
           disabled={busy}
           onChange={(event) => {
@@ -83,6 +86,7 @@ export function AvatarEditor() {
           }}
         />
       </label>
+      <small id="photo-help">{t("profile.formats")}</small>
       <footer>
         {file && (
           <>

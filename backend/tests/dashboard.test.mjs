@@ -254,7 +254,13 @@ if (!process.env.TEST_DATABASE_URL) {
         include: { _count: { select: { accounts: true, transactions: true, categories: true } } },
       });
       assert.equal(repeated.passwordHash, user.passwordHash);
-      assert.equal(await prisma.notification.count({ where: { userId: user.id } }), 28);
+      assert.equal(await prisma.notification.count({ where: { userId: user.id } }), 32);
+      assert.equal(
+        await prisma.notification.count({
+          where: { userId: user.id, priority: "URGENT", event: "mfaDisabled" },
+        }),
+        1,
+      );
       assert.deepEqual(repeated._count, { accounts: 6, transactions: 210, categories: 26 });
       const mismatches = await prisma.$queryRaw`
  SELECT a.id FROM "Account" a LEFT JOIN "Transaction" t ON
@@ -476,6 +482,11 @@ if (!process.env.TEST_DATABASE_URL) {
     assert.equal(list.items.filter((item) => item.event === "accountCreated").length, 2);
     assert.equal(list.items[0].action, "/accounts");
     assert.equal(list.items[0].metadata.accountName, input.name);
+    const search = url + "?search=NoTiFiCaTiOn%20AcCoUnT&events=";
+    assert.equal((await call(search, undefined, "GET")).total, 1);
+    assert.equal((await call(search, undefined, "GET", 200, other)).total, 0);
+    assert.equal((await call(search + "&priority=URGENT", undefined, "GET")).total, 0);
+    assert.equal((await call(url + "?search=%25", undefined, "GET")).total, 0);
     assert.equal(
       (await call(url + "?priority=NORMAL&events=accountCreated", undefined, "GET")).total,
       2,

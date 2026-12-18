@@ -109,13 +109,22 @@ export function NotificationBell({ userId }: { userId: string }) {
                 </h2>
                 <button onClick={() => dialog.current?.close()}>{t("ledger.close")}</button>
               </header>
-              <NotificationFeed userId={userId} compact dismiss={() => dialog.current?.close()} />
-              <Link to="/profile#preferences" onClick={() => dialog.current?.close()}>
-                {t("notifications.preferences")}
-              </Link>
-              <Link to="/notifications" onClick={() => dialog.current?.close()}>
-                {t("notifications.all")}
-              </Link>
+              <div
+                className="notification-scroll"
+                role="region"
+                aria-label={t("notifications.all")}
+                tabIndex={0}
+              >
+                <NotificationFeed userId={userId} compact dismiss={() => dialog.current?.close()} />
+              </div>
+              <footer>
+                <Link to="/profile#preferences" onClick={() => dialog.current?.close()}>
+                  {t("notifications.preferences")}
+                </Link>
+                <Link to="/notifications" onClick={() => dialog.current?.close()}>
+                  {t("notifications.all")}
+                </Link>
+              </footer>
             </>
           )}
         </dialog>
@@ -143,7 +152,8 @@ export function NotificationFeed({
   const params = new URLSearchParams({ page: String(page), status });
   if (priority) params.set("priority", priority);
   if (category) params.set("category", category);
-  if (search.trim())
+  if (search.trim()) {
+    params.set("search", search.trim());
     params.set(
       "events",
       eventNames
@@ -154,6 +164,7 @@ export function NotificationFeed({
         )
         .join(","),
     );
+  }
   const feed = useQuery({
     queryKey: ["notifications", userId, "feed", params.toString()],
     queryFn: () => request<{ items: Item[]; total: number }>("/notifications?" + params),
@@ -177,6 +188,7 @@ export function NotificationFeed({
         <footer>
           <input
             type="search"
+            maxLength={150}
             aria-label={t("notifications.search")}
             placeholder={t("notifications.search")}
             value={search}

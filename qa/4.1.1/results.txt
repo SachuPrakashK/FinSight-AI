@@ -1,0 +1,137 @@
+FinSight 4.1.1 | 2026-12-18 | npm test | Edge and PostgreSQL 17
+
+✔ invalid registration and mismatched confirmation (84.5631ms)
+✔ registration hashes password and sends localized verification (323.638ms)
+✔ duplicate registration is case insensitive (13.6259ms)
+✔ expired and reused verification links fail (111.3195ms)
+✔ bad password rejected and rate limit enforced (310.4356ms)
+✔ login restores session and protects writes with CSRF (219.1997ms)
+✔ preferences persist and cannot target another user (341.7602ms)
+✔ expired sessions cannot be restored (26.8449ms)
+✔ logout revokes copied cookies and logout-all revokes other devices (539.8244ms)
+✔ setup requires password and enrollment is session-bound (574.4204ms)
+✔ expired setup must be restarted (146.8427ms)
+✔ pending enrollment activates once and stores hashed recovery codes (203.4488ms)
+✔ login requires MFA and concurrent challenge replay creates one session (211.3013ms)
+✔ expired login challenge does not consume recovery code (122.8941ms)
+✔ recovery code cannot be reused across challenges (405.2703ms)
+✔ OAuth state mismatch rejects before code exchange (21.7864ms)
+✔ OAuth creates account, refuses implicit linking and enforces MFA (291.213ms)
+✔ disable requires password and OTP, removes recovery material (465.4079ms)
+✔ deleted and deactivated users lose access (264.7612ms)
+✔ recovery rejects expired and reused tokens and revokes sessions (476.7449ms)
+✔ precise income and expenses exclude transfers, use prior percentage and daily groups (2.9234ms)
+✔ zero income preserves negative savings and never invents percentages (0.7273ms)
+✔ category ranking, average, peak and monthly totals include zero months (236.7147ms)
+✔ large signed current balances retain all four decimals (1.0689ms)
+✔ calendar labels, Monday week, leap days and previous complete periods (69.3783ms)
+✔ invalid dates, overlong ranges and user authority are rejected (3.8923ms)
+✔ repeatable demo relationships reconcile all balances across thirteen calendar months (9.4371ms)
+✔ authentication and filter ownership enforced (195.668ms)
+✔ empty user receives no other accounts, transactions or totals (41.3687ms)
+✔ DST boundary uses the real 23-hour day, transfers appear only in recent list (57.6166ms)
+✔ currency and account filters isolate balances, income and expenses (85.6311ms)
+✔ seeding twice preserves the original demo and refuses an unrelated user (849.0962ms)
+✔ CSRF and foreign accounts rejected (46.3197ms)
+✔ concurrent postings, move, soft deletion, restoration and replay reconcile (280.5774ms)
+✔ transfer fee only in reports, edit rollback, delete both sides (214.46ms)
+✔ split exact amounts, category and tag ownership and archived history (431.5274ms)
+✔ linked partial refund and cumulative cap (371.8723ms)
+✔ private receipts and scoped paginated search (247.0427ms)
+✔ import preview, rollback on invalid account, duplicates and batch replay (181.6919ms)
+Ledger timings (ms), import and page 96 31
+✔ 200-row import, precise reconciliation, currency lock and server pagination (246.1151ms)
+✔ bulk categorization and tags respect session ownership and avoid repeated tags (395.3959ms)
+✔ account notifications are private, deduplicated and respect preferences (689.4436ms)
+✔ profile photos reject non-images and can be replaced and removed (269.6071ms)
+✔ health endpoint returns the service status contract (53.2392ms)
+✔ registration reports unavailable database without exposing configuration (26.0511ms)
+✔ unknown API paths return a consistent not found error (2.5856ms)
+✔ protected route redirects, login validates and password toggles (3826.7225ms)
+✔ registration rejects mismatched confirmation before submission (1190.0908ms)
+✔ session restores database language, saves a change and logs out (1983.194ms)
+✔ password request and reset submit the emailed token (1687.9114ms)
+✔ MFA submission with 6 characters (1006.8543ms)
+✔ MFA submission with 10 characters (873.0409ms)
+✔ English fallback and local preference survive reload (1264.7502ms)
+✔ real session, preference, enrollment and recovery login (6034.7478ms)
+✔ en authentication pages fit mobile, tablet and desktop (8244.3936ms)
+✔ hi authentication pages fit mobile, tablet and desktop (7559.3889ms)
+✔ dashboard loading, server failure and retry (3639.9871ms)
+✔ custom period renders exact income, five Apex plots and signed account distribution (690.8352ms)
+✔ responsive charts and preserved financial values in en (5849.8567ms)
+✔ responsive charts and preserved financial values in hi (6211.5258ms)
+✔ account and currency scopes change values, empty activity and refresh (2803.5108ms)
+✔ logout removes protected content and session access (1626.7175ms)
+✔ create account and category through authenticated forms (3232.6417ms)
+✔ transaction form, details, edit, search and pagination (3278.2148ms)
+✔ CSV export escapes formulas and preview reports invalid rows (1412.1337ms)
+✔ transfer, split and refund fields and multilingual ledger widths (2350.3038ms)
+✔ profile edits synchronize and the notification panel supports keyboard dismissal (3922.2796ms)
+✔ profile menu, settings persistence, upload preview, removal and notification history (31312.6281ms)
+✔ all supported translations provide the same keys as English (10.5402ms)
+✔ translated labels are populated for every supported language (2.7012ms)
+ℹ tests 70
+ℹ suites 0
+ℹ pass 70
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 114967.9359
+
+Local production build | Chromium and Firefox
+{ accounts: 6, transactions: 210, notifications: 32 }
+PASS production API health, login, session, origin rejection and cookie flags
+PASS chromium en profile
+PASS chromium en notifications
+PASS chromium en transactions
+PASS chromium en accounts
+PASS chromium en categories
+PASS chromium en dashboard
+PASS chromium hi profile
+PASS chromium hi notifications
+PASS chromium hi transactions
+PASS chromium hi accounts
+PASS chromium hi categories
+PASS chromium hi dashboard
+PASS firefox en profile
+PASS firefox en notifications
+PASS firefox en transactions
+PASS firefox en accounts
+PASS firefox en categories
+PASS firefox en dashboard
+PASS firefox hi profile
+PASS firefox hi notifications
+PASS firefox hi transactions
+PASS firefox hi accounts
+PASS firefox hi categories
+PASS firefox hi dashboard
+
+WebKit | initial 120ms dashboard resize check failed at en 360px. Repeat measurements at 120ms and after all five charts rendered follow.
+{ accounts: 6, transactions: 210, notifications: 32 }
+PASS production API health, login, session, origin rejection and cookie flags
+PASS webkit en profile
+PASS webkit en notifications
+PASS webkit en transactions
+PASS webkit en accounts
+PASS webkit en categories
+resize en 360 [ 360 ]
+rendered 360
+resize en 768 [ 768 ]
+rendered 768
+resize en 1440 [ 1440 ]
+rendered 1440
+PASS webkit en dashboard
+PASS webkit hi profile
+PASS webkit hi notifications
+PASS webkit hi transactions
+PASS webkit hi accounts
+PASS webkit hi categories
+resize hi 360 [ 360 ]
+rendered 360
+resize hi 768 [ 768 ]
+rendered 768
+resize hi 1440 [ 1440 ]
+rendered 1440
+PASS webkit hi dashboard

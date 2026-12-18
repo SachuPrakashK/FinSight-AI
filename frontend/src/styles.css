@@ -18,10 +18,12 @@
   position: fixed;
   inset: 76px 16px auto auto;
   width: min(430px, calc(100vw - 32px));
-  max-height: 80dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: min(82dvh, calc(100dvh - 90px));
   margin: 0;
   padding: 1rem;
-  overflow: auto;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
@@ -874,9 +876,8 @@ button {
 }
 @media (max-width: 680px) {
   .main-column {
-    width: 100%;
     max-width: 100%;
-    margin-left: 0 !important;
+    margin-left: 0;
   }
 
   .topbar {
@@ -905,7 +906,7 @@ button {
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     animation-duration: 0.01ms !important;
   }
 }
@@ -1034,6 +1035,151 @@ button {
   background: linear-gradient(100deg, #e7eeea, #f5f8f6, #e7eeea);
   border-radius: 0.6rem;
 }
-.profile-page input[type="file"]::file-selector-button {
+
+.sidebar > * {
+  flex-shrink: 0;
+}
+.sidebar .profile-label {
+  flex: 1;
+}
+.sidebar .sidebar-signout {
+  justify-self: start;
+  padding: 0 12px;
+  min-height: 44px;
+}
+.notification-panel.workspace > :is(header, footer) {
+  margin: 0;
+  gap: 0.4rem;
+}
+.notification-panel > header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.5rem;
+}
+.notification-panel > footer {
+  border-top: 1px solid var(--line);
+  padding-top: 0.5rem;
+}
+.notification-panel > footer a {
+  flex: 1 1 0;
+  line-height: 1.4;
+  text-align: center;
+  padding: 0.4rem;
+}
+.notification-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 0.65rem 0.4rem 0.3rem 0;
+}
+.notification-scroll:focus-visible {
+  outline-offset: -2px;
+}
+.notification-scroll .notification-item {
+  padding: 0.8rem;
+}
+.notification-item > svg {
+  display: inline;
+  vertical-align: middle;
+  margin-right: 0.3rem;
+  color: #206449;
+}
+.notification-item > p {
+  margin-block: 0.45rem;
+}
+.notification-item > small {
+  display: block;
+}
+.notification-item :is(button, a) {
+  margin: 0.15rem;
+}
+.workspace .photo-picker {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
   cursor: pointer;
+  border-radius: 12px;
+  color: #13553d;
+  background: #edf8f1;
+  border: 1px solid #c7e1d3;
+  padding: 0.75rem 1rem;
+  max-width: 100%;
+}
+.photo-picker span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.photo-picker:hover {
+  background: #ddf1e6;
+}
+.photo-picker:focus-within {
+  outline: 3px solid #287a53;
+  outline-offset: 3px;
+}
+.photo-picker input[type="file"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  height: 100%;
+  padding: 0;
+}
+#photo-help {
+  display: block;
+  color: #52685f;
+  margin: 0.55rem 0;
+}
+#preferences label {
+  cursor: pointer;
+  min-height: 54px;
+  border-bottom: 1px solid #e5ede9;
+  justify-content: space-between;
+  font-size: 0.93rem;
+}
+#preferences input[role="switch"] {
+  appearance: none;
+  order: 1;
+  flex: none;
+  width: 46px;
+  min-height: 26px;
+  height: 26px;
+  padding: 3px;
+  background: #62776c;
+  border: 0;
+  border-radius: 30px;
+  cursor: pointer;
+}
+#preferences input::before {
+  content: "";
+  display: block;
+  border-radius: 50%;
+  background: white;
+  width: 20px;
+  height: 20px;
+  transition: transform 0.15s ease;
+}
+#preferences input:checked {
+  background: #166444;
+}
+#preferences input:checked::before {
+  transform: translateX(20px);
+}
+#preferences input:disabled {
+  opacity: 0.65;
+}
+@media (forced-colors: active) {
+  #preferences input[role="switch"] {
+    appearance: auto;
+  }
+  #preferences input::before {
+    display: none;
+  }
+}
+@media (max-height: 480px) {
+  .notification-panel[open] {
+    inset: 0;
+    margin: auto;
+    max-height: 98dvh;
+    padding: 0.5rem;
+  }
 }

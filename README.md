@@ -6,7 +6,7 @@ This workspace contains a React/Vite frontend, an Express API, PostgreSQL throug
 
 Only English (`en`) and Hindi (`hi`) are supported. English is the default for new profiles, absent or invalid local preferences, and missing strings. A signed-in preference overrides local storage. Both profile update endpoints reject unsupported languages with HTTP 400. Migration 20261216200000_language_and_alerts normalizes both preference columns, adds check constraints and disables obsolete language catalog entries. It retains user accounts and ledger data.
 
-The profile menu links to account preferences, security and notification settings. Alerts store event keys, a priority, restricted metadata and optional internal destinations. Search matches translated titles and descriptions. Changing language re-renders existing alerts. Security events cannot be muted. Notification writes share the originating database transaction, so a database failure rolls back the entire operation. Delivery is in-app only.
+The profile menu links to account preferences, security and notification settings. Alerts store event keys, a priority, restricted metadata and optional internal destinations. Search matches translated titles, descriptions and interpolated account names. Account names are matched case-insensitively before pagination, within the current user, category, status and priority filters. Changing language re-renders existing alerts. Security events cannot be muted. Notification writes share the originating database transaction, so a database failure rolls back the entire operation. Delivery is in-app only.
 
 See [the 4.1.1 verification report](MILESTONE-4.1.1-QA.md). Set QA_SCREENSHOTS=1 during browser tests to write synthetic examples under qa/4.1.1. Use QA_ENGINE=firefox or QA_ENGINE=webkit with an installed Playwright runtime for additional coverage.
 
@@ -30,7 +30,7 @@ unread counts, per-item actions, read-all and preferences. Supported categories
 include accounts, transactions, profile updates, system and security. Security alerts are always
 enabled. The notification bell refreshes periodically and after ledger changes.
 Notifications are delivered in the app. Deploy the Prisma migrations before
-starting this version. The existing demo seed adds 28 notification records
+starting this version. The existing demo seed provides 32 notification records including an urgent MFA change, profile photo changes and preference updates
 without duplicating them on repeat runs.
 
 Tested with Node 24, npm workspaces and PostgreSQL 17. Run commands at the repository root. In PowerShell, use `npm.cmd` if script execution is restricted.
@@ -112,8 +112,13 @@ SMTP uses implicit TLS on port 465 and requires STARTTLS on other ports in produ
 Use a separate empty local PostgreSQL database named `finsight_test`. Export `TEST_DATABASE_URL` using localhost or 127.0.0.1 without URL parameters. In a dedicated test shell set `DATABASE_URL` to that same test URL for migration deployment. Set `CHROME_PATH` to a local Chrome or Chromium executable. Browser tests launch headless through Playwright Core.
 
 ```sh
-npm run db:deploy
+npm ci
 npm run db:generate
+npx prisma validate --schema backend/prisma/schema.prisma
+npm run db:deploy
+# With SEED_DEMO_PASSWORD set in the isolated development shell
+npm run db:seed
+npm run db:seed
 npm run typecheck
 npm run lint
 npm run test
@@ -126,5 +131,7 @@ Check for skipped tests. The PostgreSQL and browser suites report skips when the
 ## Production and Vercel
 
 Build from the root with `npm ci` and `npm run build`. Serve `frontend/dist` as static files. Run migrations once, then start the compiled Express service with `npm run start -w backend`. Set production variables on the server. For Vercel static hosting, configure an external rewrite for `/api/:path*` to the deployed Express service preserving the path, cookies and query string. Route remaining client navigation to `/index.html`. Use the public frontend origin for the callback. This repository does not provision the backend, DNS, provider credentials or deployment-specific rewrites.
+
+For the same-origin configuration leave `VITE_API_ORIGIN` unset. Configure the API rewrite ahead of the SPA fallback and preserve static assets. Follow the [Vercel rewrite guide](https://vercel.com/docs/routing/rewrites) and [Vite hosting guide](https://vercel.com/docs/frameworks/frontend/vite). Keep `DATABASE_URL`, OAuth secrets, session and MFA keys in the server environment. Use an HTTPS frontend origin and register the matching Google callback. Apply migrations with a migration-capable connection before rolling out the API. Check `/api/v1/health/database`, sign-in, cookie forwarding, logout and direct navigation to `/profile` and `/notifications` against the staging domain before release.
 
 Production assumes one trusted reverse proxy. Restrict direct API access and verify forwarding headers before enabling traffic. Rate limits use process memory (12 attempts per IP per 15 minutes across limited auth routes). Add a shared limiter for multiple instances. Exclude cookies, OAuth query strings, link tokens and request bodies from proxy logs. Verify real SMTP delivery, Google sign-in, redirects, cookie forwarding and logout in staging before release. No live Vercel deployment or external delivery is claimed.
