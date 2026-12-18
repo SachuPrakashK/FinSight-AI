@@ -1,6 +1,34 @@
-# FinSight AI · Milestone 4.1.1
+# FinSight AI · Milestone 5
 
-This workspace contains a React/Vite frontend, an Express API, PostgreSQL through Prisma and shared TypeScript contracts. The dashboard is a database-backed financial overview. Use Transactions, Accounts and Categories for manual financial management. Budgets and goals are reserved for later milestones. See [Milestone 4 QA](MILESTONE-4-QA.md) for the API, data handling, reporting rules and limitations.
+This workspace contains a React/Vite frontend, an Express API, PostgreSQL through Prisma and shared TypeScript contracts. The dashboard is a database-backed financial overview. Use Transactions, Accounts and Categories for manual financial management. Use Budgets to track spending limits and Savings Goals to record virtual allocations. See [Milestone 4 QA](MILESTONE-4-QA.md) for the API, data handling, reporting rules and limitations.
+
+## Budget and goal planning
+
+The React pages in `frontend/src/features/planning` use contracts in `shared/src` and authenticated Express routes in `backend/src/planning`. Database definitions, upgrades and demo scripts live in `backend/prisma`. See the [implementation plan](MILESTONE-5-IMPLEMENTATION-PLAN.md), [tracker](MILESTONE-5-IMPLEMENTATION-TRACKER.md) and [verification report](MILESTONE-5-QA.md).
+
+For the upgrade from 4.1.1, back up PostgreSQL and run the installation and migration commands below. Migration `20261218150000_planning` adds planning tables and extends the internal notification destination constraint. Existing ledger rows remain the source for budget totals. Use the seed only for demo installations. It adds twelve budgets and seven goals with stable IDs.
+
+### Reading a budget
+
+Monthly plans begin on the first day of a month. Custom windows include both dates. The reporting calendar uses the saved time zone. Expense totals include matching split shares, subtract refunds on their own date and count transfer fees in overall spending. Deleted entries, income and transfer principal are excluded. A parent category includes its immediate children. Account and currency filters apply before summation. Each currency stands alone.
+
+Net spending can be negative. Utilization uses the larger of zero and net spending. A monthly plan with rollover adds the previous month's unspent positive limit, including any earlier carry. Overspending carries zero. Restoring a monthly plan resets carry. Changing a ledger entry recomputes history. Monthly limit edits normally take effect next month, with an explicit current-month option. To change scope, duplicate into a distinct scope or archive first. The summary uses the unrestricted monthly plan or a sole eligible plan to avoid adding overlapping limits.
+
+After two elapsed days, projected spending equals utilized spending times calendar days in the period divided by elapsed days. A warning indicates the projection exceeds the available limit. This estimate can fluctuate with infrequent purchases.
+
+### Recording savings
+
+An allocation is a planning record. No money moves, even when you associate an account. Contributions add to the initial allocation and withdrawals reduce it. Corrections preserve superseded records. The end-of-day balance must remain nonnegative throughout history. Overfunding is allowed. Falling below the target reopens a completed goal.
+
+Required monthly savings divide the remaining target by the inclusive number of calendar months through the deadline, rounded up to four decimal places. The gap is planned minus required. The average uses net allocations over all calendar months since the first deposit, including idle months. With a deadline and at least two calendar months of positive average progress, the estimate rounds the remaining months up to a month end. Estimates assume no interest or investment return. The app omits a required rate for an outstanding goal with an expired or missing deadline.
+
+### API and scheduled reminders
+
+Use `/api/v1/budgets` or `/api/v1/goals`. GET the collection, `/summary` or `/:id`. Filter with `currency`, `accountId`, `q`, `status`, `page` and a budget reporting `date` in YYYY-MM-DD form. Lists show twelve plans per page. GET `/:id/transactions` or `/:id/contributions` for twenty records per page. POST creates a plan, PATCH replaces editable fields and POST to `/:id/archive` or `/:id/restore` changes availability. Budget duplication accepts a full definition at `/:id/duplicate`. Goals also accept POST to `/:id/pause`, `/:id/resume` and `/:id/contributions`. Use PATCH on an individual contribution to correct it. Send decimal amounts as strings. Writes require the session, CSRF protection and a unique `Idempotency-Key` reused for retries of the same request.
+
+Enable budget and goal alerts in Profile and on individual plans. Ledger changes check current thresholds. Savings milestones use one notification per goal and milestone. After building, schedule `npm run reminders -w backend` daily from the project root with the backend environment. The command processes users in batches of 50 and checks ending periods, carry, deadlines and monthly contribution prompts. Retries use unique event keys. Monitor exit status and retry failed runs. There is no built-in scheduler. A missed month may miss its prompt.
+
+Set `QA_SCREENSHOTS=1` for planning screenshots under `qa/5`. Run `node --test frontend/tests/planning.test.mjs` after building for a focused browser check using the test environment below.
 
 ### Upgrading to 4.1.1
 
@@ -27,10 +55,10 @@ and replaces or removes it atomically. No separate storage credentials are requi
 
 The notification API under `/api/v1/notifications` provides paginated history,
 unread counts, per-item actions, read-all and preferences. Supported categories
-include accounts, transactions, profile updates, system and security. Security alerts are always
+include budgets, goals, accounts, transactions, profile updates, system and security. Security alerts are always
 enabled. The notification bell refreshes periodically and after ledger changes.
 Notifications are delivered in the app. Deploy the Prisma migrations before
-starting this version. The existing demo seed provides 32 notification records including an urgent MFA change, profile photo changes and preference updates
+starting this version. The existing demo seed provides planning examples alongside 32 baseline notification records including an urgent MFA change, profile photo changes and preference updates
 without duplicating them on repeat runs.
 
 Tested with Node 24, npm workspaces and PostgreSQL 17. Run commands at the repository root. In PowerShell, use `npm.cmd` if script execution is restricted.

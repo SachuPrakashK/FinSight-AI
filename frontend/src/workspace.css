@@ -59,7 +59,7 @@
   opacity: 0.55;
   cursor: default;
 }
-.workspace svg {
+.workspace svg.lucide {
   width: 1.25rem;
   flex: none;
 }

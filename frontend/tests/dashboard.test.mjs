@@ -252,8 +252,15 @@ if (!process.env.CHROME_PATH || !process.env.TEST_DATABASE_URL) {
   test("transaction form, details, edit, search and pagination", async () => {
     await page.goto(base + "transactions");
     await page.locator(".ledger .plain").first().waitFor();
+    const secondPage = page.waitForResponse((response) =>
+      response.url().includes("/ledger/transactions?page=2"),
+    );
     await page.locator(".ledger").getByText("Next", { exact: true }).click();
+    assert.equal((await secondPage).status(), 200);
     await page.waitForURL("**page=2");
+    // The URL changes before the second page of ledger records has loaded.
+    await page.locator(".book .plain").first().waitFor();
+    await page.locator(".ledger footer").getByText("Previous", { exact: true }).waitFor();
     await page.locator(".ledger header .primary").click();
     await page.fill("dialog [name=description]", "=Weekend meal");
     await page.fill("dialog [name=amount]", "125.25");

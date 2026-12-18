@@ -1,0 +1,170 @@
+.planning {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+.planning > *,
+.plan-tile > *,
+.plan-grid > * {
+  min-width: 0;
+}
+.planning header,
+.planning footer {
+  margin: 0;
+}
+.plan-tools,
+.plan-grid,
+.plan-cards {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+}
+.plan-tools label {
+  min-width: 0;
+}
+.plan-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 325px), 1fr));
+}
+.plan-grid > div {
+  padding: 1rem;
+  background: #edf6f1;
+  border-radius: 16px;
+  line-height: 1.6;
+}
+.plan-grid strong {
+  display: block;
+  font-size: 1.18rem;
+}
+.plan-grid.totals > div:first-child {
+  background: #15573f;
+  color: white;
+}
+.plan-tile {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+  line-height: 1.55;
+}
+.plan-tile header strong {
+  flex: 1;
+  font-size: 1.08rem;
+}
+.plan-icon {
+  padding: 0.6rem;
+  border-radius: 12px;
+  background: #eff6f2;
+}
+.plan-tile small {
+  border-radius: 12px;
+  padding: 0.3rem 0.7rem;
+  background: #e8f6ed;
+  color: #14573f;
+  font-weight: 650;
+}
+.plan-tile[data-status="near"] small,
+.plan-tile[data-status="full"] small {
+  background: #fff0d4;
+  color: #814409;
+}
+.plan-tile[data-status="exceeded"] :is(small, b) {
+  background: #ffefec;
+  color: #962d22;
+}
+.plan-tile:is([data-status="paused"], [data-status="archived"], [data-status="ended"]) small {
+  background: #edf0ef;
+  color: #44504a;
+}
+.plan-value strong {
+  font-size: 1.42rem;
+  letter-spacing: -0.02em;
+}
+.plan-tile progress {
+  width: 100%;
+  height: 0.85rem;
+}
+.plan-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.plan-line.record {
+  padding-block: 0.8rem;
+  border-bottom: 1px solid #dfe9e2;
+}
+.planning summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.7rem 0;
+  min-height: 44px;
+}
+.planning :is(p, article > a) {
+  margin-block: 0.6rem;
+}
+.planning .wide {
+  grid-column: 1/-1;
+}
+.planning .check {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.planning [role="alert"] {
+  color: #942c21;
+}
+.planning .plan-chart button[aria-pressed="true"] {
+  background: #15573f;
+  color: white;
+}
+.planning dialog {
+  padding-bottom: calc(1.2rem + env(safe-area-inset-bottom));
+  overflow: auto;
+}
+.planning dialog header {
+  margin-bottom: 1rem;
+}
+.plan-chart details {
+  max-height: 240px;
+  overflow: auto;
+}
+.plan-chart .apexcharts-canvas {
+  max-width: 100%;
+  overflow-wrap: normal;
+}
+@container (max-width:520px) {
+  .planning .plan-grid {
+    grid-template-columns: 1fr;
+  }
+  .planning form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .planning dialog {
+    padding-inline: 0.85rem;
+  }
+  .planning :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
+
+.plan-tools {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+}
+.plan-tile progress {
+  appearance: none;
+  border: 0;
+  background: #e3eee8;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.plan-tile progress::-webkit-progress-bar {
+  background: #e3eee8;
+}
+.plan-tile progress::-webkit-progress-value {
+  background: currentColor;
+  border-radius: 1rem;
+}
+.plan-tile progress::-moz-progress-bar {
+  background: currentColor;
+  border-radius: 1rem;
+}

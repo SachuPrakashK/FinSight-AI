@@ -22,6 +22,8 @@ export default function ProfilePage() {
     register,
     handleSubmit,
     reset,
+    resetField,
+    getFieldState,
     formState: { isSubmitting, dirtyFields, isDirty, errors },
   } = useForm<ProfileFields>({
     defaultValues: user
@@ -33,16 +35,13 @@ export default function ProfilePage() {
       : undefined,
   });
   useEffect(() => {
-    if (user)
-      reset(
-        {
-          name: user.name,
-          preferredLanguage: user.preferredLanguage,
-          preferredCurrency: user.preferredCurrency,
-        },
-        { keepDirtyValues: true },
-      );
-  }, [user, reset]);
+    if (!user) return;
+    // A language refresh can arrive while a name or currency edit is in progress.
+    // Reset only untouched controls so the draft and its dirty state survive together.
+    for (const field of ["name", "preferredLanguage", "preferredCurrency"] as const) {
+      if (!getFieldState(field).isDirty) resetField(field, { defaultValue: user[field] });
+    }
+  }, [user, getFieldState, resetField]);
   if (!user) return null;
   return (
     <section className="workspace profile-page">

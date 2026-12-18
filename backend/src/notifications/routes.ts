@@ -13,34 +13,41 @@ const list = z
   .object({
     page: z.coerce.number().int().min(1).max(10000).default(1),
     status: z.enum(["all", "read", "unread", "archived"]).default("all"),
-    category: z.enum(["security", "transactions", "accounts", "profile", "system"]).optional(),
+    category: z
+      .enum(["security", "transactions", "accounts", "profile", "system", "budgets", "goals"])
+      .optional(),
     priority: z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]).optional(),
     search: z.string().trim().min(1).max(150).optional(),
-    events: z.string().max(250).optional(),
+    planId: z
+      .string()
+      .regex(/^[a-zA-Z0-9_-]{1,100}$/)
+      .optional(),
+    events: z.string().max(600).optional(),
   })
   .strict();
 
 notifications.get(
   "/",
   asyncRoute(async (req, res) => {
-    const { page, status, category, priority, search, events } = list.parse(req.query);
+    const { page, status, category, priority, search, events, planId } = list.parse(req.query);
     const matches: Prisma.NotificationWhereInput[] = [];
     if (events !== undefined) matches.push({ event: { in: events.split(",") } });
     if (search)
-      matches.push({
-        event: "accountCreated",
-        metadata: {
-          path: ["accountName"],
-          string_contains: search.replace(/[\\%_]/g, (char) => "\\" + char),
-          mode: "insensitive",
-        },
-      });
+      for (const field of ["accountName", "planName"])
+        matches.push({
+          metadata: {
+            path: [field],
+            string_contains: search.replace(/[\\%_]/g, (char) => "\\" + char),
+            mode: "insensitive",
+          },
+        });
     const where: Prisma.NotificationWhereInput = {
       userId: currentUser(res).id,
       archivedAt: status === "archived" ? { not: null } : null,
       readAt: status === "read" ? { not: null } : status === "unread" ? null : undefined,
       category,
       priority,
+      metadata: planId ? { path: ["planId"], equals: planId } : undefined,
       OR: matches.length ? matches : undefined,
     };
     const [items, total] = await prisma.$transaction([

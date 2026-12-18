@@ -1,4 +1,5 @@
 import { Router, type Request } from "express";
+import { evaluateBudgets } from "../planning/alerts.js";
 import { recordNotification } from "../notifications/service.js";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
@@ -19,7 +20,15 @@ const write = (
       req.get("Idempotency-Key"),
       [req.path, req.body],
       action,
-      (tx) => handler(tx, currentUser(res).id, req),
+      async (tx) => {
+        const result = await handler(tx, currentUser(res).id, req);
+        if (
+          ["create", "edit", "delete", "restore", "bulk", "category"].includes(action) ||
+          (action === "import" && !req.body.preview)
+        )
+          await evaluateBudgets(tx, currentUser(res).id);
+        return result;
+      },
     );
     res.status(req.method === "POST" ? 201 : 200).json({ data });
   });
@@ -43,6 +52,7 @@ const filters = z
     min: amount.optional(),
     max: amount.optional(),
     tag: z.string().optional(),
+    id: z.string().max(128).optional(),
     q: z.string().max(200).optional(),
   })
   .strict();
@@ -58,6 +68,7 @@ ledger.get(
     >`SELECT (${f.start ?? "1000-01-01"}::date::timestamp AT TIME ZONE ${zone}) AT TIME ZONE 'UTC' AS start, ((${f.end ?? "9998-12-31"}::date+1)::timestamp AT TIME ZONE ${zone}) AT TIME ZONE 'UTC' AS "end"`;
     const where: Prisma.TransactionWhereInput = {
       userId,
+      id: f.id,
       deletedAt: f.deleted === "yes" ? { not: null } : null,
       type: f.type,
       currency: f.currency,

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AuthProvider, useAuth } from "../features/auth/AuthProvider";
 import { AppShell } from "../components/layout/AppShell";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
-import { FoundationPage } from "../features/foundation/FoundationPage";
+const Planning = lazy(() => import("../features/planning/Planning"));
 
 const Ledger = lazy(() => import("../features/ledger/Ledger"));
 const ProfilePage = lazy(() => import("../features/profile/ProfilePage"));
@@ -53,8 +53,8 @@ function ProtectedApp() {
         <Route path="/transactions" element={<Ledger section="transactions" />} />
         <Route path="/accounts" element={<Ledger section="accounts" />} />
         <Route path="/categories" element={<Ledger section="categories" />} />
-        <Route path="/budgets" element={<FoundationPage titleKey="nav.budgets" />} />
-        <Route path="/goals" element={<FoundationPage titleKey="nav.goals" />} />
+        <Route path="/budgets/:id?" element={<Planning kind="budgets" />} />
+        <Route path="/goals/:id?" element={<Planning kind="goals" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

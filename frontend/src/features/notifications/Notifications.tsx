@@ -1,11 +1,22 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { UserRound, Bell, ShieldCheck, Wallet, ArrowLeftRight, Info } from "lucide-react";
+import {
+  Target,
+  ChartPie,
+  UserRound,
+  Bell,
+  ShieldCheck,
+  Wallet,
+  ArrowLeftRight,
+  Info,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { request } from "../auth/api";
 
 const icons = {
+  budgets: ChartPie,
+  goals: Target,
   profile: UserRound,
   security: ShieldCheck,
   accounts: Wallet,
@@ -18,7 +29,7 @@ type Item = {
   event: string;
   priority: string;
   action: string | null;
-  metadata: { accountName?: string };
+  metadata: { planName?: string; currency?: string; amount?: string; accountName?: string };
   category: Category;
   createdAt: string;
   readAt: string | null;
@@ -26,6 +37,23 @@ type Item = {
 };
 type Preferences = Record<Exclude<Category, "security">, boolean>;
 const eventNames = [
+  "budgetCreated",
+  "budgetNear",
+  "budgetFull",
+  "budgetOver",
+  "budgetEnding",
+  "budgetCarry",
+  "budgetEnded",
+  "goalCreated",
+  "goalDeposit",
+  "goalWithdrawal",
+  "goal25",
+  "goal50",
+  "goal75",
+  "goalDone",
+  "goalSoon",
+  "goalLate",
+  "goalReminder",
   "accountCreated",
   "csvImported",
   "photoUpdated",
@@ -264,9 +292,18 @@ export function NotificationFeed({
           <article key={item.id} className="notification-item" data-unread={!item.readAt}>
             <Icon aria-hidden="true" /> <strong>{t("notifications." + item.event)}</strong>
             <p>
-              {item.event === "accountCreated" && item.metadata.accountName
-                ? t("details.namedAccount", { name: item.metadata.accountName })
-                : t("details." + item.event)}
+              {item.metadata.planName
+                ? t("details." + item.event, {
+                    name: item.metadata.planName,
+                    amount: new Intl.NumberFormat(i18n.language, {
+                      style: "currency",
+                      currency: item.metadata.currency ?? "INR",
+                      maximumFractionDigits: 4,
+                    }).format(Number(item.metadata.amount)),
+                  })
+                : item.event === "accountCreated" && item.metadata.accountName
+                  ? t("details.namedAccount", { name: item.metadata.accountName })
+                  : t("details." + item.event)}
             </p>
             <small>
               {t("notifications." + item.category)} · {t("notifications." + item.priority)}
@@ -278,9 +315,10 @@ export function NotificationFeed({
               · {t(item.readAt ? "notifications.read" : "notifications.unread")}
             </p>
             {item.action &&
-              ["/profile", "/account", "/transactions", "/accounts"].includes(item.action) && (
+              (["/profile", "/account", "/transactions", "/accounts"].includes(item.action) ||
+                /^\/(budgets|goals)\/[a-zA-Z0-9_-]{1,100}$/.test(item.action)) && (
                 <Link to={item.action} onClick={dismiss}>
-                  {t("actions." + item.action.slice(1))}
+                  {t("actions." + item.action.split("/")[1])}
                 </Link>
               )}
             {!item.archivedAt && (
@@ -340,20 +378,22 @@ export function NotificationPreferences({ userId }: { userId: string }) {
       {query.isPending && <p role="status">{t("auth.loading")}</p>}
       {query.isError && <button onClick={() => void query.refetch()}>{t("finance.retry")}</button>}
       {query.data &&
-        (["profile", "accounts", "transactions", "system"] as const).map((category) => (
-          <label key={category}>
-            <input
-              type="checkbox"
-              role="switch"
-              disabled={save.isPending}
-              checked={query.data[category]}
-              onChange={(event) =>
-                query.data && save.mutate({ ...query.data, [category]: event.target.checked })
-              }
-            />
-            {t("notifications." + category)}
-          </label>
-        ))}
+        (["profile", "accounts", "transactions", "system", "budgets", "goals"] as const).map(
+          (category) => (
+            <label key={category}>
+              <input
+                type="checkbox"
+                role="switch"
+                disabled={save.isPending}
+                checked={query.data[category]}
+                onChange={(event) =>
+                  query.data && save.mutate({ ...query.data, [category]: event.target.checked })
+                }
+              />
+              {t("notifications." + category)}
+            </label>
+          ),
+        )}
       {save.isSuccess && <p role="status">{t("ledger.saved")}</p>}
       {save.isError && <p role="alert">{t("auth.error")}</p>}
     </article>

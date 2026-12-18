@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { seedPlanning } from "./planning.mjs";
 import { buildDemo } from "./demo.mjs";
 import "dotenv/config";
 import { createRequire } from "node:module";
@@ -209,6 +210,7 @@ try {
     }),
     skipDuplicates: true,
   });
+  await seedPlanning(prisma, id, today);
 } finally {
   await prisma.$disconnect();
 }
