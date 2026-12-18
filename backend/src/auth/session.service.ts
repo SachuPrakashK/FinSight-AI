@@ -16,6 +16,8 @@ export const userResponse = (user: User) => ({
   id: user.id,
   email: user.email,
   name: user.name,
+  createdAt: user.createdAt,
+  avatarUrl: user.avatarUrl?.startsWith("/users/avatar?v=") ? user.avatarUrl : null,
   preferredLanguage: user.preferredLanguage,
   preferredCurrency: user.preferredCurrency,
   emailVerifiedAt: user.emailVerifiedAt,

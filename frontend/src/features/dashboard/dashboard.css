@@ -514,14 +514,32 @@
   text-underline-offset: 3px;
 }
 
-.finance .metric-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); }
-.finance .metric strong { overflow-wrap: anywhere; }
-.finance .panel { min-width: 0; }
-.finance .entry > div:not(.right) { flex: 1; }
-.finance .entry .right { max-width: 46%; }
+.finance .metric-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+}
+.finance .metric strong {
+  overflow-wrap: anywhere;
+}
+.finance .panel {
+  min-width: 0;
+}
+.finance .entry > div:not(.right) {
+  flex: 1;
+}
+.finance .entry .right {
+  max-width: 46%;
+}
 @container (max-width: 490px) {
-  .finance .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .finance .metric.balance { grid-column: 1 / -1; }
-  .finance .panel { padding: 16px; }
-  .finance .entry { gap: 7px; }
+  .finance .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .finance .metric.balance {
+    grid-column: 1 / -1;
+  }
+  .finance .panel {
+    padding: 16px;
+  }
+  .finance .entry {
+    gap: 7px;
+  }
 }

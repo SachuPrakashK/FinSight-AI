@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 
 const localeDirectory = join(dirname(fileURLToPath(import.meta.url)), "../src/i18n/locales");
-const localeCodes = ["en", "hi", "ml", "ta"];
+const localeCodes = ["en", "hi"];
 
 async function loadLocale(language) {
   const content = await readFile(join(localeDirectory, `${language}.json`), "utf8");
@@ -20,6 +20,10 @@ function flattenKeys(value, prefix = "") {
 }
 
 test("all supported translations provide the same keys as English", async () => {
+  assert.deepEqual(
+    (await readdir(localeDirectory)).filter((name) => name.endsWith(".json")).sort(),
+    localeCodes.map((code) => code + ".json"),
+  );
   const english = flattenKeys(await loadLocale("en")).sort();
 
   for (const language of localeCodes.slice(1)) {

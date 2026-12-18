@@ -1,12 +1,37 @@
-# FinSight AI · Milestone 4
+# FinSight AI · Milestone 4.1.1
 
 This workspace contains a React/Vite frontend, an Express API, PostgreSQL through Prisma and shared TypeScript contracts. The dashboard is a database-backed financial overview. Use Transactions, Accounts and Categories for manual financial management. Budgets and goals are reserved for later milestones. See [Milestone 4 QA](MILESTONE-4-QA.md) for the API, data handling, reporting rules and limitations.
+
+### Upgrading to 4.1.1
+
+Only English (`en`) and Hindi (`hi`) are supported. English is the default for new profiles, absent or invalid local preferences, and missing strings. A signed-in preference overrides local storage. Both profile update endpoints reject unsupported languages with HTTP 400. Migration 20261216200000_language_and_alerts normalizes both preference columns, adds check constraints and disables obsolete language catalog entries. It retains user accounts and ledger data.
+
+The profile menu links to account preferences, security and notification settings. Alerts store event keys, a priority, restricted metadata and optional internal destinations. Search matches translated titles and descriptions. Changing language re-renders existing alerts. Security events cannot be muted. Notification writes share the originating database transaction, so a database failure rolls back the entire operation. Delivery is in-app only.
+
+See [the 4.1.1 verification report](MILESTONE-4.1.1-QA.md). Set QA_SCREENSHOTS=1 during browser tests to write synthetic examples under qa/4.1.1. Use QA_ENGINE=firefox or QA_ENGINE=webkit with an installed Playwright runtime for additional coverage.
 
 ### Upgrading from Milestone 3
 
 Back up your database, stop development servers, then run `npm ci`, `npm run db:generate` and `npm run db:deploy` before restarting with `npm run dev`. No reset is needed. The optional demo upgrade adds new examples once. Receipts use the same PostgreSQL connection and need no separate storage keys. Enter debts as negative balances. Never enter banking credentials.
 
 ## Local installation
+
+The workspace includes profile settings at `/profile` and in-app notifications at
+`/notifications`. The sign-in screens use the local SVG in `frontend/public/auth-growth.svg`.
+Profile settings use the existing `GET/PATCH /api/v1/users/me` API. Registered email
+is read-only. The authenticated `GET/POST/DELETE /api/v1/users/avatar` endpoint
+accepts JPEG, PNG and WebP uploads up to 630,000 bytes from the browser, with a
+4096-pixel dimension limit and a 16-million-pixel decode limit. Sharp re-encodes
+images to 256×256 WebP without preserving metadata. PostgreSQL stores the result
+and replaces or removes it atomically. No separate storage credentials are required.
+
+The notification API under `/api/v1/notifications` provides paginated history,
+unread counts, per-item actions, read-all and preferences. Supported categories
+include accounts, transactions, profile updates, system and security. Security alerts are always
+enabled. The notification bell refreshes periodically and after ledger changes.
+Notifications are delivered in the app. Deploy the Prisma migrations before
+starting this version. The existing demo seed adds 28 notification records
+without duplicating them on repeat runs.
 
 Tested with Node 24, npm workspaces and PostgreSQL 17. Run commands at the repository root. In PowerShell, use `npm.cmd` if script execution is restricted.
 
@@ -80,7 +105,7 @@ SMTP uses implicit TLS on port 465 and requires STARTTLS on other ports in produ
 - Argon2id protects passwords. Sessions expire after 30 days and use opaque HTTP-only cookies with SameSite=Lax and Secure in production. A separate readable CSRF cookie supplies the matching request header for authenticated JSON writes. Session and one-time token lookups use HMAC digests.
 - Visit `/account` to enroll, disable MFA or sign out on one or all devices. Password users re-enter their password. Google-only users need a session created in the last five minutes. Scan the QR code and enter the six-digit code within ten minutes. Only the initiating session can activate the encrypted pending secret at `/auth/2fa/enroll`. Save the ten recovery codes immediately. Only hashes remain in the database.
 - Sign-in challenges last five minutes. `/auth/2fa/verify` accepts an authenticator code or a ten-character recovery code. A PostgreSQL transaction locks the user, consumes the challenge and any recovery code, creates the session and records the login before cookies are issued. Disabling requires a current authenticator code. Keep your authenticator available even if you use a recovery code.
-- React Hook Form and Zod handle forms. React Query restores sessions. English, Malayalam, Hindi and Tamil use browser detection, a local preference and the authenticated database preference. The selector updates the document language.
+- React Hook Form and Zod handle forms. React Query restores sessions. English and Hindi use an English default, a local preference and the authenticated database preference. The selector updates the document language.
 
 ## Verification
 

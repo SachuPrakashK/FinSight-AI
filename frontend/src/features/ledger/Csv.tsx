@@ -243,7 +243,7 @@ function Import({ catalog }: Pick<Props, "catalog">) {
           <label>
             {label("category")}
             <select name="categoryId">
-              <option value="">—</option>
+              <option value="">{label("chooseCategory")}</option>
               {catalog.categories
                 .filter((c) => c.isActive)
                 .map((c) => (
@@ -268,7 +268,7 @@ function Import({ catalog }: Pick<Props, "catalog">) {
                 name={key}
                 defaultValue={table[0]!.findIndex((h) => h.toLowerCase() === key.toLowerCase())}
               >
-                <option value="-1">—</option>
+                <option value="-1">{label("skipColumn")}</option>
                 {table[0]!.map((h, j) => (
                   <option value={j} key={j}>
                     {h}

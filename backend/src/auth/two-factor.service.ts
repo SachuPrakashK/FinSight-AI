@@ -1,5 +1,6 @@
 import { Router, type Response } from "express";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { recordNotification } from "../notifications/service.js";
 import { authenticator } from "otplib";
 import QRCode from "qrcode";
 import { z } from "zod";
@@ -114,6 +115,7 @@ twoFactor.post(
         },
       });
       await revokeSessions(tx, user.id, res.locals.sessionId);
+      await recordNotification(tx, user.id, "mfaEnabled", randomUUID());
     });
     res.json({ data: { enabled: true, recoveryCodes } });
   }),
@@ -184,6 +186,7 @@ twoFactor.post(
         },
       });
       await revokeSessions(tx, user.id, res.locals.sessionId);
+      await recordNotification(tx, user.id, "mfaDisabled", randomUUID());
     });
     res.json({ data: { enabled: false } });
   }),

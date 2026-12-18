@@ -11,6 +11,8 @@ import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { auth } from "./auth/auth.routes.js";
 import { users } from "./users/user.routes.js";
+import { avatar } from "./users/avatar.routes.js";
+import { notifications } from "./notifications/routes.js";
 import { asyncRoute, AuthError } from "./auth/http.js";
 const app = express();
 app.disable("x-powered-by");
@@ -31,6 +33,8 @@ app.use("/api/v1", (req, res, next) => {
 });
 app.use("/api/v1/auth", auth);
 app.use("/api/v1/users", users);
+app.use("/api/v1/users/avatar", avatar);
+app.use("/api/v1/notifications", notifications);
 app.use("/api/v1/ledger", ledger);
 app.use("/api/v1/accounts", accounts);
 app.use("/api/v1/dashboard", dashboard);

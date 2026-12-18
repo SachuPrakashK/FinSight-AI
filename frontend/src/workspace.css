@@ -1,0 +1,119 @@
+.workspace {
+  color: #193c32;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-bottom: 6rem;
+  container-type: inline-size;
+}
+.workspace :is(nav, header, footer) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-block: 1rem;
+}
+.workspace header {
+  justify-content: space-between;
+}
+.workspace :is(h1, h2, h3) {
+  font-weight: 650;
+  line-height: 1.4;
+  margin-block: 0.45rem;
+}
+.workspace h1 {
+  font-size: 1.8rem;
+}
+.workspace h2 {
+  font-size: 1.2rem;
+}
+.workspace :is(button, a, input, select, textarea) {
+  font: inherit;
+  font-size: 0.89rem;
+  max-width: 100%;
+  min-width: 0;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 0.6rem 0.8rem;
+  color: #175b44;
+  border: 1px solid #d9e6df;
+  background: white;
+}
+.workspace :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  transition: background 0.16s;
+}
+.workspace button:hover,
+.workspace a:hover,
+.workspace .active {
+  background: #dff5e8;
+}
+.workspace :is(button.primary, button.primary:hover) {
+  background: #116045;
+  color: white;
+}
+.workspace button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.workspace svg {
+  width: 1.25rem;
+  flex: none;
+}
+.workspace :is(input, select, textarea) {
+  width: 100%;
+  color: #213e37;
+}
+.workspace footer :is(input, select) {
+  flex: 1 1 115px;
+}
+.workspace input[type="checkbox"] {
+  width: 18px;
+  accent-color: #18664c;
+}
+.workspace article,
+.workspace dialog {
+  background: white;
+  border: 1px solid #dae8e1;
+  border-radius: 20px;
+  padding: 1.15rem;
+  box-shadow: 0 5px 20px #124d3810;
+}
+.workspace dialog {
+  margin: auto;
+  width: min(580px, 96vw);
+  max-height: 92dvh;
+  color: inherit;
+  overscroll-behavior: contain;
+}
+.workspace dialog::backdrop {
+  background: #0b33295c;
+}
+.workspace dialog header {
+  margin-top: 0;
+}
+.workspace form {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.workspace form > :is(footer, fieldset, p, button) {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.workspace label {
+  display: grid;
+  align-content: end;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+@container (max-width: 540px) {
+  .workspace form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

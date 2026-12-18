@@ -1,5 +1,5 @@
 import { z } from "zod";
-export const languages = z.enum(["en", "ml", "hi", "ta"]);
+export const languages = z.enum(["en", "hi"]);
 export const linkToken = z.string().min(20).max(128);
 const password = z.string().min(10).max(128);
 export const credentials = z.object({

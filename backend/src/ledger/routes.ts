@@ -1,4 +1,5 @@
 import { Router, type Request } from "express";
+import { recordNotification } from "../notifications/service.js";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { AuthError, asyncRoute } from "../auth/http.js";
@@ -339,6 +340,8 @@ ledger.post(
         throw new AuthError("CONFLICT", 409);
     }
     await importEntries(tx, userId, zone, rows, preview);
+    const key = req.get("Idempotency-Key");
+    if (!preview && key) await recordNotification(tx, userId, "csvImported", key);
     return { issues, count: rows.length };
   }),
 );

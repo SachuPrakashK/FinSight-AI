@@ -4,9 +4,7 @@ import { request } from "../../features/auth/api";
 import { useState } from "react";
 const languages = [
   { code: "en", label: "English" },
-  { code: "ml", label: "മലയാളം" },
   { code: "hi", label: "हिन्दी" },
-  { code: "ta", label: "தமிழ்" },
 ];
 
 export function LanguageSelect() {

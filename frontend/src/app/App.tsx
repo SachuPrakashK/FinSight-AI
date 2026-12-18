@@ -7,6 +7,8 @@ import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { FoundationPage } from "../features/foundation/FoundationPage";
 
 const Ledger = lazy(() => import("../features/ledger/Ledger"));
+const ProfilePage = lazy(() => import("../features/profile/ProfilePage"));
+const NotificationsPage = lazy(() => import("../features/notifications/NotificationsPage"));
 const LoginPage = lazy(async () => ({
   default: (await import("../features/auth/LoginPage")).LoginPage,
 }));
@@ -46,6 +48,8 @@ function ProtectedApp() {
       <Route path="/account" element={<AccountSecurityPage />} />
       <Route element={<AppShell />}>
         <Route index element={<DashboardPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/transactions" element={<Ledger section="transactions" />} />
         <Route path="/accounts" element={<Ledger section="accounts" />} />
         <Route path="/categories" element={<Ledger section="categories" />} />

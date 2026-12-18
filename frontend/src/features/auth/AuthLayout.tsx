@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, LogOut } from "lucide-react";
 import { useFormContext } from "react-hook-form";
 import { LanguageSelect } from "../../components/layout/LanguageSelect";
 export function AuthLayout({
@@ -46,7 +46,11 @@ export function AuthSubmitButton({ label }: { label: string }) {
     formState: { isSubmitting },
   } = useFormContext();
   return (
-    <button className="auth-submit" disabled={isSubmitting}>
+    <button
+      className={label.startsWith("logout") ? "auth-submit signout" : "auth-submit"}
+      disabled={isSubmitting}
+    >
+      {label.startsWith("logout") && <LogOut size={16} />}
       {t("auth." + (isSubmitting ? "loading" : label))}
     </button>
   );
@@ -68,6 +72,10 @@ export function PasswordInput({
         <input
           {...register(name)}
           type={visible ? "text" : "password"}
+          placeholder={t(
+            "placeholders." +
+              (name === "confirmPassword" ? name : newPassword ? "newPassword" : "password"),
+          )}
           autoComplete={newPassword ? "new-password" : "current-password"}
         />
         <button
@@ -89,7 +97,12 @@ export function EmailInput() {
   return (
     <label>
       {t("auth.email")}
-      <input {...register("email")} type="email" autoComplete="email" />
+      <input
+        {...register("email")}
+        type="email"
+        autoComplete="email"
+        placeholder={t("placeholders.email")}
+      />
     </label>
   );
 }
@@ -103,6 +116,7 @@ export function CodeInput({ recovery = false }: { recovery?: boolean }) {
         key={String(recovery)}
         {...register("code")}
         autoComplete="one-time-code"
+        placeholder={t(recovery ? "placeholders.recovery" : "placeholders.otp")}
         inputMode={recovery ? "text" : "numeric"}
         maxLength={recovery ? 10 : 6}
       />

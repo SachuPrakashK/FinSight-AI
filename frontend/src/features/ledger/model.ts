@@ -95,7 +95,7 @@ export function useLabels() {
         maximumFractionDigits: 4,
       }).format as unknown as (s: string) => string
     )(amount);
-  return { label, name, money, locale: i18n.language };
+  return { t, label, name, money, locale: i18n.language };
 }
 export function useLedger<T>(path: string) {
   const { user } = useAuth();
@@ -126,7 +126,9 @@ export function useWrite() {
       pending.current.input = "";
       window.dispatchEvent(new Event("ledger-saved"));
       await Promise.all(
-        ["dashboard", "ledger"].map((key) => cache.invalidateQueries({ queryKey: [key] })),
+        ["dashboard", "ledger", "notifications"].map((key) =>
+          cache.invalidateQueries({ queryKey: [key] }),
+        ),
       );
     },
   });

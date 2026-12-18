@@ -32,9 +32,7 @@ try {
     const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
     const languages = [
       ["en", "English", "English", true],
-      ["ml", "Malayalam", "മലയാളം", false],
       ["hi", "Hindi", "हिन्दी", false],
-      ["ta", "Tamil", "தமிழ்", false],
     ];
 
     await prisma.$transaction(async (tx) => {
@@ -52,7 +50,16 @@ try {
           name: "FinSight Demo",
           passwordHash,
           emailVerifiedAt: new Date(),
-          preference: { create: {} },
+          preference: {
+            create: {
+              notificationPreferences: {
+                accounts: true,
+                profile: true,
+                transactions: true,
+                system: true,
+              },
+            },
+          },
         },
       });
       await tx.account.createMany({ data: demo.accounts });
@@ -151,6 +158,43 @@ try {
         });
     }
     await tx.transaction.createMany({ data: rows });
+  });
+  const events = [
+    ["registered", "security"],
+    ["emailVerified", "security"],
+    ["mfaEnabled", "security"],
+    ["passwordReset", "security"],
+    ["profileUpdated", "profile"],
+    ["accountCreated", "accounts"],
+    ["csvImported", "transactions"],
+  ];
+  const today = process.env.DEMO_DATE || new Date().toISOString().slice(0, 10);
+  await prisma.notification.createMany({
+    data: Array.from({ length: 28 }, (_, index) => {
+      const [event, category] = events[index % events.length];
+      const createdAt = new Date(Date.parse(today) - index * 86400000);
+      return {
+        userId: id,
+        event,
+        category,
+        priority:
+          event === "passwordReset" ? "HIGH" : event === "profileUpdated" ? "LOW" : "NORMAL",
+        metadata: event === "accountCreated" ? { accountName: "Personal Savings" } : {},
+        action:
+          event === "registered"
+            ? null
+            : category === "security"
+              ? "/account"
+              : category === "profile"
+                ? "/profile"
+                : "/" + category,
+        eventKey: "demo:" + index,
+        createdAt,
+        readAt: index < 6 ? null : createdAt,
+        archivedAt: index === 14 ? createdAt : null,
+      };
+    }),
+    skipDuplicates: true,
   });
 } finally {
   await prisma.$disconnect();

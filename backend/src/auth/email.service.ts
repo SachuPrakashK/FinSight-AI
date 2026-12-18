@@ -22,9 +22,7 @@ async function sendEmail(to: string, subject: string, text: string, html: string
 
 const subjects: Record<string, [string, string]> = {
   en: ["Verify your email", "Reset your password"],
-  ml: ["ഇമെയിൽ സ്ഥിരീകരിക്കുക", "പാസ്‌വേഡ് പുനഃസജ്ജമാക്കുക"],
   hi: ["ईमेल सत्यापित करें", "पासवर्ड रीसेट करें"],
-  ta: ["மின்னஞ்சலை உறுதிப்படுத்தவும்", "கடவுச்சொல்லை மீட்டமைக்கவும்"],
 };
 export async function sendLink(user: User, action: "verify-email" | "reset-password") {
   const reset = action === "reset-password";

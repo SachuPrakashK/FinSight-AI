@@ -166,7 +166,7 @@ function Editor({
   catalog,
   close,
 }: Props & { item: Item | null; close: () => void }) {
-  const { label, name } = useLabels();
+  const { t, label, name } = useLabels();
   const { register, handleSubmit, watch } = useForm<Record<string, string>>();
   const write = useWrite();
   const account = item && "accountType" in item ? item : null;
@@ -178,6 +178,16 @@ function Editor({
       {label(key)}
       <input
         type={type}
+        placeholder={
+          type === "text"
+            ? key === "opening"
+              ? "0.00"
+              : t(
+                  "placeholders." +
+                    (key === "name" ? section : key === "description" ? "accountNotes" : key),
+                )
+            : undefined
+        }
         required={["name", "currency", "opening"].includes(key)}
         defaultValue={value ?? ""}
         {...register(key)}
@@ -243,7 +253,7 @@ function Editor({
             <label>
               {label("parent")}
               <select defaultValue={category?.parentId ?? ""} {...register("parentId")}>
-                <option value="">—</option>
+                <option value="">{label("noParent")}</option>
                 {catalog.categories
                   .filter(
                     (c) =>
@@ -267,7 +277,7 @@ function Editor({
             <label>
               {label("icon")}
               <select {...register("icon")} defaultValue={item?.icon ?? ""}>
-                <option value="">—</option>
+                <option value="">{label("defaultIcon")}</option>
                 {Object.keys(icons).map((key) => (
                   <option key={key} value={key}>
                     {label(key)}

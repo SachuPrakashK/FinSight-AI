@@ -1,4 +1,5 @@
 import { mutate } from "../ledger/ledger.js";
+import { recordNotification } from "../notifications/service.js";
 import { prisma } from "../db.js";
 import { AuthError } from "../auth/http.js";
 import { lockUser } from "../auth/session.service.js";
@@ -18,6 +19,9 @@ export async function addAccount(userId: string, input: unknown, key?: string) {
       data: { ...data, userId, currentBalance: data.openingBalance },
     });
 
+    await recordNotification(transaction, userId, "accountCreated", account.id, {
+      accountName: account.name,
+    });
     return account;
   });
 }
